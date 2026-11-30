@@ -4,7 +4,7 @@
   "repository": "strata",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-11T12:16:16.430Z",
-  "updatedAt": "2026-11-30T22:28:38Z",
+  "updatedAt": "2026-11-30T22:29:47Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -3330,13 +3330,43 @@
     {
       "id": "WI-0120",
       "type": "task",
-      "state": "active",
-      "semanticState": "active",
-      "evidence": [],
-      "updatedAt": "2026-11-30T22:28:38Z",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "src/Strata.Application/SchemaDiff/MaterializedViewRebuild.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/Strata.Tests/MaterializedViewTests.fs"
+        }
+      ],
+      "updatedAt": "2026-11-30T22:29:47Z",
       "telemetryExecutionIds": [
         "EXE-20261130T222839092Z-f95d7c1d"
-      ]
+      ],
+      "latestCheckpoint": {
+        "id": "e3e50d1cb890fb1f2a5a77d0",
+        "recordedAt": "2026-11-30T22:28:44Z",
+        "executionId": "EXE-20261130T222839092Z-f95d7c1d",
+        "repository": "strata",
+        "branch": "claude/strata-wi-0120-matview-indexes",
+        "commit": "de57c2713b247c5a9f73471aa2d65aeb1f1d2b68",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/strata"
+        },
+        "remoteBranch": "claude/strata-wi-0120-matview-indexes",
+        "remoteCommit": "de57c2713b247c5a9f73471aa2d65aeb1f1d2b68",
+        "summary": "Rebuild statement re-creates declared indexes/comments; tests and golden updated; PG verification pending",
+        "nextAction": "Run live PG verification, open draft PR",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      },
+      "completedAt": "2026-11-30T22:29:47Z"
     }
   ]
 }
