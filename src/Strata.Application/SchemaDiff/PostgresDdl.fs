@@ -24,6 +24,7 @@ module PostgresDdl =
           Declarations: (QualifiedName * string) list
           TriggerDeclarations: ((QualifiedName * Identifier) * string) list
           IndexDeclarations: ((QualifiedName * Identifier) * string) list
+          DeclaredComments: Comment list
           PolicyDeclarations: ((QualifiedName * Identifier) * string) list
           Data: ResolvedData list
           DesiredSequences: Sequence list
@@ -41,6 +42,7 @@ module PostgresDdl =
         { Declarations = inputs.Declarations
           TriggerDeclarations = inputs.TriggerDeclarations
           IndexDeclarations = inputs.IndexDeclarations
+          DeclaredComments = inputs.DeclaredComments
           PolicyDeclarations = inputs.PolicyDeclarations
           Data = inputs.Data
           DesiredSequences = SnapshotObjects.sequences inputs.Desired
@@ -122,7 +124,7 @@ module PostgresDdl =
         // The declaring file, with only its leading keywords made CREATE OR
         // REPLACE, so the author's body is kept byte-for-byte.
         | ReplaceView name -> declaredText name |> Option.bind (RedefinitionSql.orReplace [ "VIEW" ])
-        | ReplaceMaterializedView name -> declaredText name |> Option.bind (MaterializedViewSql.replace name)
+        | ReplaceMaterializedView name -> declaredText name |> Option.bind (MaterializedViewRebuild.statement sources.IndexDeclarations sources.DeclaredComments name)
         | ReplaceRoutine name -> declaredText name |> Option.bind (RedefinitionSql.orReplace [ "FUNCTION"; "PROCEDURE" ])
         | DropRoutine (name, arguments) -> Some(RedefinitionSql.dropRoutine name arguments)
 

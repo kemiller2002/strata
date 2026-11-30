@@ -128,4 +128,4 @@
 | WI-0117 | Upgrade to echelon-current 1.42.0 (Praxis 3.25.0, Ordo 1.20.0) | complete |  | medium |
 | WI-0118 | Upgrade to echelon-current 1.43.0 (Praxis 3.25.0 -> 3.26.0) | complete |  | medium |
 | WI-0119 | Move echelon-foundations workflow Praxis pin from a95dbf2 to the v3.26.0 release commit 7427d15 | complete |  | medium |
-| WI-0120 | Replacing a materialized view (WI-0101) drops its indexes and comments; re-create the declared ones in the same plan, after the REFRESH, and verify against a live PostgreSQL | captured |  | medium |
+| WI-0120 | Replacing a materialized view (WI-0101) drops its indexes and comments; re-create the declared ones in the same plan, after the REFRESH, and verify against a live PostgreSQL | complete |  | medium |
