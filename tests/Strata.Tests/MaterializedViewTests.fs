@@ -142,6 +142,97 @@ let ``a declaration that is not a materialized view yields no statement`` () =
 let ``a comment before the declaration does not hide its kind`` () =
     Assert.True((statement "-- docs\nCREATE MATERIALIZED VIEW sales.m AS SELECT 1").IsSome)
 
+// ---- indexes and comments survive the rebuild (WI-0120) --------------------
+
+let private m = qn "sales" "m"
+let private declaredText = "CREATE MATERIALIZED VIEW sales.m AS SELECT 1 AS a, 2 AS b;"
+let private idxA = "CREATE INDEX m_a_idx ON sales.m (a);"
+let private idxB = "CREATE UNIQUE INDEX m_b_idx ON sales.m (b);"
+
+let private indexes =
+    [ (m, id' "m_a_idx"), idxA
+      (m, id' "m_b_idx"), idxB
+      (qn "sales" "other", id' "other_idx"), "CREATE INDEX other_idx ON sales.other (x);" ]
+
+let private comment target text : Comment = { Target = target; Text = text }
+
+let private comments =
+    [ comment (CommentTarget.Relation(RelationKind.MaterializedView, m)) "the view"
+      comment (CommentTarget.Column(m, id' "a")) "column a"
+      comment (CommentTarget.Relation(RelationKind.Index, qn "sales" "m_a_idx")) "index a"
+      comment (CommentTarget.Relation(RelationKind.Table, qn "sales" "other")) "not ours"
+      comment (CommentTarget.Column(qn "sales" "other", id' "x")) "not ours either" ]
+
+let private rebuild i c = MaterializedViewRebuild.statement i c m declaredText
+
+let private statements (sql: string) = sql.Split(";\n") |> List.ofArray
+
+let private position (needle: string) (items: string list) =
+    items |> List.findIndex (fun (s: string) -> s.Contains needle)
+
+[<Fact>]
+let ``the plan orders drop, create, refresh, then indexes, then comments`` () =
+    let parts = (rebuild indexes comments).Value |> statements
+
+    Assert.Equal(8, List.length parts)
+    Assert.True(parts.[0].StartsWith "DROP MATERIALIZED VIEW")
+    Assert.True(parts.[1].StartsWith "CREATE MATERIALIZED VIEW")
+    Assert.True(parts.[2].StartsWith "REFRESH MATERIALIZED VIEW")
+    Assert.True(position "m_a_idx ON" parts < position "COMMENT ON" parts)
+    Assert.True(position "m_b_idx ON" parts < position "COMMENT ON" parts)
+    Assert.True(parts |> List.skip 3 |> List.take 2 |> List.forall (fun s -> s.Contains "INDEX"))
+    Assert.True(parts |> List.skip 5 |> List.forall (fun s -> s.StartsWith "COMMENT ON"))
+
+[<Fact>]
+let ``each declared index is re-created and another table's is not`` () =
+    let parts = (rebuild indexes comments).Value |> statements
+
+    Assert.Contains(idxA.TrimEnd(';'), parts)
+    Assert.Contains(idxB.TrimEnd(';'), parts)
+    Assert.DoesNotContain(parts, fun s -> s.Contains "other_idx")
+
+[<Fact>]
+let ``each declared comment on the view, its columns and its indexes is re-applied`` () =
+    let parts = (rebuild indexes comments).Value |> statements
+
+    Assert.Contains("COMMENT ON MATERIALIZED VIEW \"sales\".\"m\" IS 'the view'", parts)
+    Assert.Contains("COMMENT ON COLUMN \"sales\".\"m\".\"a\" IS 'column a'", parts)
+    Assert.Contains("COMMENT ON INDEX \"sales\".\"m_a_idx\" IS 'index a'", parts)
+    Assert.DoesNotContain(parts, fun s -> s.Contains "not ours")
+
+[<Fact>]
+let ``a view with no declared indexes or comments is rebuilt exactly as before`` () =
+    Assert.Equal(MaterializedViewSql.replace m declaredText, rebuild [] [])
+    Assert.Equal(MaterializedViewSql.replace m declaredText, rebuild [ (qn "sales" "other", id' "i"), "CREATE INDEX i ON sales.other (x);" ] [])
+
+[<Fact>]
+let ``a view declared WITH NO DATA gets its indexes without a refresh`` () =
+    let sql =
+        (MaterializedViewRebuild.statement indexes [] m "CREATE MATERIALIZED VIEW sales.m AS SELECT 1 AS a WITH NO DATA;").Value
+
+    Assert.DoesNotContain("REFRESH", sql)
+    Assert.Contains("m_a_idx", sql)
+
+[<Fact>]
+let ``the rebuild is deterministic and ends without a trailing separator`` () =
+    let once = (rebuild indexes comments).Value
+
+    Assert.Equal(once, (rebuild indexes comments).Value)
+    Assert.False(once.EndsWith ";")
+    Assert.Equal(1, statements once |> List.filter (fun s -> s.StartsWith "DROP") |> List.length)
+
+[<Fact>]
+let ``the PostgreSQL statement for a replacement carries the declared indexes and comments`` () =
+    let inputs =
+        { Inputs.between (snapshot []) (snapshot []) with
+            Declarations = [ m, declaredText ]
+            IndexDeclarations = indexes
+            DeclaredComments = comments }
+
+    let sql = PostgresDdl.statement (PostgresDdl.sources inputs) (ReplaceMaterializedView m)
+
+    Assert.Equal(rebuild indexes comments, sql)
+
 // ---- shadow rendering ------------------------------------------------------
 
 [<Theory>]

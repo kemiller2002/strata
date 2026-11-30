@@ -748,12 +748,13 @@ module DeploymentGate =
                 "A materialized view cannot be replaced in place. Converging it drops it, which discards the stored result, \
                  creates it from the declared definition and refreshes it, holding an ACCESS EXCLUSIVE lock on it \
                  throughout, so every reader waits for the rebuild. A view that depends on it makes the DROP fail, which \
-                 rolls the whole plan back. Indexes and comments on the materialized view itself are dropped with it \
-                 and this plan does not recreate them."
+                 rolls the whole plan back. The DROP also discards the indexes on the materialized view and the comments on it, \
+                 on its columns and on its indexes, so the plan re-creates each one the project declares, after the REFRESH, \
+                 in the same transaction; an index or comment that is not declared is not restored."
               AffectedSources = dependents
               NextSafeMove =
                 "Confirm the rebuild is acceptable at this time and that nothing depends on the stored result outliving it, \
-                 re-create any indexes and comments on it afterwards (run plan again), then apply it in its own reviewed change." }
+                 check that every index and comment it should keep is declared in the project, then apply it in its own reviewed change." }
 
         | ReplaceRoutine routine ->
             let dependents =

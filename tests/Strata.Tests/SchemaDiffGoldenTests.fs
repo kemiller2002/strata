@@ -532,6 +532,7 @@ let private objectsFixture () =
             qn "sales" "changed_fn", "CREATE FUNCTION sales.changed_fn(integer) RETURNS integer LANGUAGE sql AS $$select 2$$;"
             qn "sales" "changed_proc", "-- a comment first\nCREATE OR REPLACE\n PROCEDURE sales.changed_proc() LANGUAGE plpgsql AS $$begin end$$;"
             qn "sales" "retyped_fn", "CREATE FUNCTION sales.retyped_fn(integer) RETURNS bigint LANGUAGE sql AS $$select 2::bigint$$;" ]
+        IndexDeclarations = [ (qn "sales" "summary", id' "summary_total_idx"), "CREATE INDEX summary_total_idx ON sales.summary (total);" ]
         RoutineRejections = [ "routine:sales.retyped_fn(integer)", "cannot change return type of existing function" ]
         RoutineDependents =
           Some
