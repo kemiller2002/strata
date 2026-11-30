@@ -109,7 +109,7 @@
 | WI-0098 | Enum and domain types cannot be declared | complete |  | high |
 | WI-0099 | Domain types cannot be declared | complete |  | medium |
 | WI-0100 | A resolved field that reaches no consumer compiles clean | complete |  | medium |
-| WI-0101 | A materialized view's definition is never compared | ready |  | medium |
+| WI-0101 | A materialized view's definition is never compared | complete |  | medium |
 | WI-0102 | No usage documentation for Strata or for agents driving it | complete |  | medium |
 | WI-0103 | The rules the documentation was written under are not written down | complete |  | medium |
 | WI-0104 | Repin foundations verifier to praxis a95dbf2; Limen 0.7.1; restoration baselines Forma 0.4.1 and Limen 0.7.1 | complete |  | medium |

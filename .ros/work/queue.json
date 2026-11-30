@@ -1694,10 +1694,10 @@
       "description": "A materialized view is created and then compared on PRESENCE only: renderViews skips matviews (ViewObject v when not v.IsMaterialized) so no normalisation happens, and otherObjectChanges guards its comparison the same way. Measured: changing a matview body server-side produced no change, only 'materialized view exists on both sides; its definition was NOT compared, so the bodies may differ', while the same edit to a plain view and a SQL routine were both caught. It is disclosed rather than silent, so nothing lies -- but a drifted matview reads as converged-with-a-footnote on every run. Harder than a plain view because there is no CREATE OR REPLACE MATERIALIZED VIEW: converging one means DROP + CREATE + REFRESH, which discards the stored result and takes a lock. So it needs gate treatment as a destructive change, not just a comparison. Proposed shape: normalise via the same shadow path plain views use, and emit ReplaceMaterializedView as Block-by-default with the data loss stated in the verdict.",
       "tags": [],
       "priority": "medium",
-      "status": "ready",
+      "status": "complete",
       "attachments": [],
       "createdAt": "2026-09-13T11:39:00Z",
-      "updatedAt": "2026-09-13T11:39:09Z",
+      "updatedAt": "2026-11-30T08:04:20Z",
       "createdBy": "unknown",
       "source": "manual",
       "sourceReference": null
