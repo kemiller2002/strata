@@ -236,6 +236,14 @@ module ProposedChange =
         /// change — a filter narrowed, a join changed — which no error reports.
         /// It is judged for dependents like any other destructive change.
         | ReplaceView of view: QualifiedName
+        /// Redefines an existing MATERIALIZED view by dropping it, creating
+        /// it from its declared text and refreshing it (WI-0101).
+        ///
+        /// There is no `CREATE OR REPLACE MATERIALIZED VIEW`, so unlike
+        /// `ReplaceView` this DISCARDS the stored result and holds an
+        /// ACCESS EXCLUSIVE lock while it is rebuilt. The gate blocks it
+        /// by default for that reason.
+        | ReplaceMaterializedView of view: QualifiedName
         /// Redefines an existing function or procedure.
         ///
         /// NOT additive. Every caller gets the new behaviour immediately, and
@@ -378,6 +386,7 @@ module ProposedChange =
             | ReplaceTrigger _ -> "replace-trigger"
             | CreateView _ -> "create-view"
             | ReplaceView _ -> "replace-view"
+            | ReplaceMaterializedView _ -> "replace-materialized-view"
             | ReplaceRoutine _ -> "replace-routine"
             | DropRoutine _ -> "drop-routine"
             | CreateRoutine _ -> "create-routine"
@@ -414,6 +423,7 @@ module ProposedChange =
             | RenameColumn (table, _, _)
             | CreateView table
             | ReplaceView table
+            | ReplaceMaterializedView table
             | ReplaceRoutine table
             | DropRoutine (table, _)
             | CreateRoutine table
@@ -471,6 +481,7 @@ module ProposedChange =
             | ReplaceTrigger _
             | DropTable _
             | ReplaceView _
+            | ReplaceMaterializedView _
             | ReplaceRoutine _
             | DropRoutine _
             // Widening admits values every reader assumed could not arrive;

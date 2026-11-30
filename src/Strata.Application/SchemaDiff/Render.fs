@@ -134,6 +134,7 @@ module Render =
             sprintf "replace-trigger    %s on %s" trigger.Text (QualifiedName.display table)
         | CreateView view -> sprintf "create-view        %s" (QualifiedName.display view)
         | ReplaceView view -> sprintf "replace-view       %s" (QualifiedName.display view)
+        | ReplaceMaterializedView view -> sprintf "replace-matview    %s" (QualifiedName.display view)
         | ReplaceRoutine r -> sprintf "replace-routine    %s" (QualifiedName.display r)
         | DropRoutine (r, arguments) -> sprintf "drop-routine       %s(%s)" (QualifiedName.display r) (String.concat ", " arguments)
         | ReplaceCheckConstraint (table, name, definition) ->

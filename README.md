@@ -531,7 +531,7 @@ This table is the honest map of coverage. Measured, not aspirational.
 | Tables, columns | ✅ | ✅ | Defaults and checks via shadow normalisation |
 | Constraints | ✅ | ✅ | Unnamed ones matched by **definition**, never a fabricated name. A named CHECK whose expression changed is replaced in place — see below |
 | Views | ✅ | ✅ | Declared DDL round-tripped through the server |
-| **Materialized views** | ✅ | ❌ | **Presence only** — disclosed as not-compared |
+| Materialized views | ✅ | ✅ | Compared like views, through the server. A changed one is **dropped, recreated and refreshed** (no `CREATE OR REPLACE` exists), which discards the stored result: the gate returns `block`. Disclosed as not-compared only if the declaration could not be normalised |
 | Functions, procedures | ✅ | ✅ | Body text vs `prosrc`, when both sides hold text. Redefined with `CREATE OR REPLACE` where the server accepts it, otherwise dropped and re-created under `--allow-drops` — see below |
 | `BEGIN ATOMIC` / C routines | ✅ | ❌ | No body text to compare — disclosed |
 | Indexes | ✅ | ✅ | Created from the declaring file's own text. A partial index's `WHERE` predicate is rendered by the server and compared by **content**; a different predicate under the same name is reported, not rebuilt. A sort order, expression, access method, `INCLUDE`, operator class, collation or storage option is compared by **presence** — one side having one the other lacks is a difference; both having one is disclosed as not-compared |

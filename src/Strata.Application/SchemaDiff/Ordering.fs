@@ -131,6 +131,7 @@ module Ordering =
         | AddConstraint _ -> Phase.Structure
         | CreateView _
         | ReplaceView _
+        | ReplaceMaterializedView _
         | ReplaceRoutine _
         | CreateRoutine _ -> Phase.ViewsAndRoutines
         | CreateTrigger _

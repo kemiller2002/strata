@@ -232,6 +232,7 @@ let private everyChange : Change list =
       DropIndex(orders, id' "ix")
       CreateView(qn "sales" "v")
       ReplaceView(qn "sales" "v")
+      ReplaceMaterializedView(qn "sales" "m")
       ReplaceRoutine(qn "sales" "f")
       DropRoutine(qn "sales" "f", [ "integer"; "text" ])
       CreateRoutine(qn "sales" "f")

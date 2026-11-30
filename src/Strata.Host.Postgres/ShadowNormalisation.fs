@@ -349,6 +349,19 @@ module ShadowNormalisation =
     /// `None` when there is no `VIEW` keyword or no name after it.
     let viewNameEnd (ddl: string) : int option = nameAfterKeyword "VIEW" ddl
 
+    /// A materialized view's trailing `WITH [NO] DATA`, removed.
+    ///
+    /// The shadow is a plain view, which cannot take the clause, and the clause
+    /// says whether the view is populated, which is not part of what
+    /// `pg_get_viewdef` renders. A plain view never ends this way.
+    let stripDataClause (body: string) : string =
+        System.Text.RegularExpressions.Regex.Replace(
+            body,
+            @"\s+WITH\s+(NO\s+)?DATA\s*$",
+            "",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+        )
+
     /// What a view declaration says between its name and its `AS`: a column
     /// alias list, view options, or nothing.
     ///
@@ -447,7 +460,8 @@ module ShadowNormalisation =
                             match viewBodyStart ddl with
                             | None -> None
                             | Some bodyStart ->
-                                let body = ddl.Substring(bodyStart).TrimEnd().TrimEnd(';')
+                                let body =
+                                    ddl.Substring(bodyStart).TrimEnd().TrimEnd(';') |> stripDataClause
 
                                 // The column-alias list and any options come
                                 // with the name, because `pg_get_viewdef` folds

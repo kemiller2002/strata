@@ -67,6 +67,7 @@ let private layers =
           "PostgresSql", SqlLayer
           "CommentSql", SqlLayer
           "RedefinitionSql", SqlLayer
+          "MaterializedViewSql", SqlLayer
           "PostgresDdl", SqlLayer
           "Plan", OrchestrationLayer
           "Render", RenderingLayer ]
