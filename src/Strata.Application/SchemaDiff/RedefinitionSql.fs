@@ -30,7 +30,7 @@ module RedefinitionSql =
 
     /// The significant words from `i`, each with the index it starts at.
     /// Lazy, so a caller reading the first four never scans a whole body.
-    let private words (text: string) (i: int) =
+    let words (text: string) (i: int) =
         Seq.unfold
             (fun position ->
                 let start = skipInsignificant text position

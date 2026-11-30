@@ -15,6 +15,7 @@ module ObjectDependencies =
         match change with
         | CreateView name
         | ReplaceView name
+        | ReplaceMaterializedView name
         | CreateRoutine name
         | ReplaceRoutine name -> Some name
         | _ -> None

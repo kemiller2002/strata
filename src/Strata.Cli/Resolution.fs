@@ -49,7 +49,7 @@ let private renderViews connectionString (declared: DesiredState.Loaded) =
         declared.Snapshot.Objects
         |> List.choose (fun o ->
             match o with
-            | ViewObject v when not v.IsMaterialized ->
+            | ViewObject v ->
                 declarationOf declared v.Name
                 |> Option.map (fun text -> QualifiedName.display v.Name, text)
             | _ -> None)

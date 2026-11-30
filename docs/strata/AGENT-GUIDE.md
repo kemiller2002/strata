@@ -280,7 +280,7 @@ explicitly requested.
 | `deploy` refuses outright | Target PostgreSQL **major** differs from the compiling server. Expressions in an artifact are the compiling server's rendering. |
 | A `.sql` file is ignored | It is not in `strata.json` → that is an **error**, not a skip. Run `strata sync`. |
 | An artifact is refused by name | Format version skew. Recompile with the same build that deploys. |
-| A materialized view never converges | Matviews are **presence-only**; their bodies are not compared. Disclosed, not silent. |
+| A materialized view is reported not-compared | Its declaration could not be normalised on the server (no `CREATE` privilege, read-only target, or DDL the server rejected). Otherwise a changed body plans `replace-matview` (drop, create, refresh) with gate verdict `block`, because the stored result is discarded. The transcript above shows the not-compared form. |
 | An enum will not converge | PostgreSQL has no `ALTER TYPE ... DROP VALUE` and cannot reorder. Recreate the type. |
 | A domain will not converge | Base type or collation differs, and neither can be altered. Everything else on that domain stops being compared too. |
 

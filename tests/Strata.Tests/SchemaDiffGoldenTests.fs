@@ -527,6 +527,7 @@ let private objectsFixture () =
         Declarations =
           [ qn "sales" "new_view", "CREATE VIEW sales.new_view AS SELECT 1 AS x;"
             qn "sales" "changed_view", "  create view sales.changed_view AS SELECT 10 AS x;"
+            qn "sales" "summary", "CREATE MATERIALIZED VIEW sales.summary AS SELECT 40;"
             qn "sales" "new_fn", "CREATE FUNCTION sales.new_fn(integer) RETURNS integer LANGUAGE sql AS $$select 1$$;"
             qn "sales" "changed_fn", "CREATE FUNCTION sales.changed_fn(integer) RETURNS integer LANGUAGE sql AS $$select 2$$;"
             qn "sales" "changed_proc", "-- a comment first\nCREATE OR REPLACE\n PROCEDURE sales.changed_proc() LANGUAGE plpgsql AS $$begin end$$;"
@@ -540,7 +541,7 @@ let private objectsFixture () =
         NormalisedViews =
           [ "sales.changed_view", " SELECT 10 AS x;"
             "sales.same_view", " SELECT 2 AS y;"
-            "sales.summary", " SELECT 4;" ] }
+            "sales.summary", " SELECT 40;" ] }
 
 /// Comments: set, changed, unchanged and removed; every target kind's SQL
 /// spelling; text that needs quoting; a comment on an undeclared object, which

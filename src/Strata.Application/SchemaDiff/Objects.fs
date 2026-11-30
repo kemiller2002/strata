@@ -131,12 +131,16 @@ module Objects =
             onBothSides
             |> List.collect (fun (d, a) ->
                 match d, a with
-                | ViewObject dv, ViewObject av when not dv.IsMaterialized ->
+                | ViewObject dv, ViewObject av when dv.IsMaterialized = av.IsMaterialized ->
+                    // A materialized view is normalised through the same
+                    // shadow path, but cannot be replaced in place: it is
+                    // dropped, recreated and refreshed (WI-0101).
                     normalisedViews
                     |> List.tryPick (fun (name, definition) ->
                         if name = QualifiedName.display dv.Name then Some definition else None)
                     |> Option.filter (fun declaredDefinition -> declaredDefinition.Trim() <> av.Definition.Trim())
-                    |> Option.map (fun _ -> Ok(ReplaceView dv.Name))
+                    |> Option.map (fun _ ->
+                        Ok(if dv.IsMaterialized then ReplaceMaterializedView dv.Name else ReplaceView dv.Name))
                     |> Option.toList
                 | RoutineObject dr, RoutineObject ar when Routines.bodiesDiffer dr ar ->
                     Routines.redefinition policy inputs (dr, ar)
@@ -150,7 +154,7 @@ module Objects =
             |> List.choose (fun (d, _) ->
                 let comparedExactly =
                     match d with
-                    | ViewObject dv when not dv.IsMaterialized ->
+                    | ViewObject dv ->
                         normalisedViews |> List.exists (fun (name, _) -> name = QualifiedName.display dv.Name)
                     | RoutineObject dr ->
                         // Compared only when BOTH sides hold body text.

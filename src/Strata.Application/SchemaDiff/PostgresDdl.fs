@@ -122,6 +122,7 @@ module PostgresDdl =
         // The declaring file, with only its leading keywords made CREATE OR
         // REPLACE, so the author's body is kept byte-for-byte.
         | ReplaceView name -> declaredText name |> Option.bind (RedefinitionSql.orReplace [ "VIEW" ])
+        | ReplaceMaterializedView name -> declaredText name |> Option.bind (MaterializedViewSql.replace name)
         | ReplaceRoutine name -> declaredText name |> Option.bind (RedefinitionSql.orReplace [ "FUNCTION"; "PROCEDURE" ])
         | DropRoutine (name, arguments) -> Some(RedefinitionSql.dropRoutine name arguments)
 

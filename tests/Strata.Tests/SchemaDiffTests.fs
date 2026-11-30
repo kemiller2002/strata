@@ -698,27 +698,6 @@ let ``redefining a view is destructive, so the gate weighs its dependents`` () =
     // every reader gets and nothing errors.
     Assert.True(Change.isPotentiallyDestructive (ReplaceView(qn "sales" "v")))
 
-[<Fact>]
-let ``a materialized view is never proposed for replacement`` () =
-    // CREATE OR REPLACE does not exist for a materialized view; it needs DROP
-    // and CREATE, which is a different and destructive plan.
-    let matview name definition =
-        ViewObject
-            { Name = qn "sales" name
-              Columns = []
-              IsMaterialized = true
-              Definition = definition
-              Scope = Managed }
-
-    let result =
-        runWithViews
-            [ "sales.m", " SELECT id FROM sales.orders WHERE total > 0;" ]
-            (complete [ matview "m" "" ])
-            (complete [ matview "m" " SELECT id FROM sales.orders;" ])
-
-    Assert.DoesNotContain(result.Changes, fun c -> c = ReplaceView(qn "sales" "m"))
-    Assert.Contains(result.Suppressed, fun s -> s.Reason = NotCompared)
-
 // ---- routine bodies -------------------------------------------------------
 //
 // Unlike a view, a routine needs no shadow: PostgreSQL stores a classic

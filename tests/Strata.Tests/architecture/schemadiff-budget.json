@@ -18,6 +18,7 @@
     "PostgresDdl.fs": 525,
     "PostgresSql.fs": 140,
     "ReferenceRows.fs": 140,
+    "MaterializedViewSql.fs": 50,
     "RedefinitionSql.fs": 90,
     "Render.fs": 240,
     "Resolved.fs": 90,

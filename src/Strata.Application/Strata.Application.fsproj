@@ -53,6 +53,7 @@
     <Compile Include="SchemaDiff/PostgresSql.fs" />
     <Compile Include="SchemaDiff/CommentSql.fs" />
     <Compile Include="SchemaDiff/RedefinitionSql.fs" />
+    <Compile Include="SchemaDiff/MaterializedViewSql.fs" />
     <Compile Include="SchemaDiff/PostgresDdl.fs" />
     <Compile Include="SchemaDiff/Plan.fs" />
     <Compile Include="SchemaDiff/Render.fs" />
