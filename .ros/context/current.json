@@ -4,7 +4,7 @@
   "repository": "strata",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-11T12:16:16.430Z",
-  "updatedAt": "2026-12-03T09:25:00.000Z",
+  "updatedAt": "2026-12-03T09:36:31.000Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -3371,13 +3371,51 @@
     {
       "id": "WI-0121",
       "type": "task",
-      "state": "active",
-      "semanticState": "active",
-      "evidence": [],
-      "updatedAt": "2026-12-03T09:25:00.000Z",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "src/Strata.Application/DeploymentGate.fs"
+        },
+        {
+          "type": "implementation",
+          "path": "src/Strata.Host.Postgres/ShadowNormalisation.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/Strata.Tests/CliTests.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/Strata.Tests/DeploymentGateTests.fs"
+        }
+      ],
+      "updatedAt": "2026-12-03T09:36:31.000Z",
       "telemetryExecutionIds": [
         "EXE-20261203T092501869Z-b232df52"
-      ]
+      ],
+      "latestCheckpoint": {
+        "id": "c9d0a38bcc244db8857969ec",
+        "recordedAt": "2026-12-03T09:36:23.000Z",
+        "executionId": "EXE-20261203T092501869Z-b232df52",
+        "repository": "strata",
+        "branch": "claude/strata-0.1.2-fixes",
+        "commit": "0c4ac325e05ed3a3bf3031ab8b1d62f9a80b68ce",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/strata"
+        },
+        "remoteBranch": "claude/strata-0.1.2-fixes",
+        "remoteCommit": "0c4ac325e05ed3a3bf3031ab8b1d62f9a80b68ce",
+        "summary": "Fixes for #39 (ORDER BY in shadow normalisation) and #40 (AddRequiredColumn requires approval), version 0.1.2; 848 tests pass, 0 skipped",
+        "nextAction": "Coordinator reviews and merges the PR",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      },
+      "completedAt": "2026-12-03T09:36:31.000Z"
     }
   ]
 }
