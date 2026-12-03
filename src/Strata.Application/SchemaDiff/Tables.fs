@@ -119,7 +119,11 @@ module Tables =
             desired.Columns
             |> List.filter (fun d ->
                 not (actual.Columns |> List.exists (fun a -> Identifier.sameName a.Name d.Name)))
-            |> List.map (fun d -> Ok(AddColumn(desired.Name, d.Name)))
+            // NOT NULL with nothing to fill the stored rows with fails on a
+            // table that has any (strata#40), so it is a different change.
+            |> List.map (fun d ->
+                if d.Type.IsNullable || d.HasDefault then Ok(AddColumn(desired.Name, d.Name))
+                else Ok(AddRequiredColumn(desired.Name, d.Name)))
 
         let removed =
             actual.Columns

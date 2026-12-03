@@ -232,7 +232,9 @@ let private columnsFixture () =
         { table Managed "sales" "orders" [ "id", "integer", false; "total", "numeric", true; "note", "text", true; "Shipped At", "timestamptz", true; "flag", "boolean", false ] with
             Columns =
               columns [ "id", "integer", false; "total", "numeric", true; "note", "text", true; "Shipped At", "timestamptz", true; "flag", "boolean", false ]
-              @ [ { column 6 "stamped" "timestamptz" true with HasDefault = true } ] }
+              @ [ { column 6 "stamped" "timestamptz" true with HasDefault = true }
+                  // NOT NULL with no default: fails on a table holding rows (strata#40).
+                  column 7 "reference" "text" false ] }
 
     let actualOrders =
         table Observed "sales" "orders" [ "id", "integer", false; "total", "integer", true; "obsolete", "text", true; "flag", "boolean", true ]

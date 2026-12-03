@@ -90,6 +90,18 @@ let ``a column added in desired state is added`` () =
     Assert.Contains(result.Changes, fun c -> c = AddColumn(qn "sales" "orders", id' "note"))
 
 [<Fact>]
+let ``a NOT NULL column with no default is added as a required column`` () =
+    // strata#40: the change PostgreSQL refuses on a table holding rows is a
+    // different change from one it can always make.
+    let result =
+        run true managed
+            (complete [ tbl Managed "sales" "orders" (orders @ [ "note", false ]) ])
+            (complete [ tbl Observed "sales" "orders" orders ])
+
+    Assert.Contains(result.Changes, fun c -> c = AddRequiredColumn(qn "sales" "orders", id' "note"))
+    Assert.DoesNotContain(result.Changes, fun c -> c = AddColumn(qn "sales" "orders", id' "note"))
+
+[<Fact>]
 let ``identical snapshots produce no changes`` () =
     let result =
         run true managed
@@ -297,7 +309,7 @@ let ``an added column is emitted with its type and nullability`` () =
             (complete [ tbl Managed "sales" "orders" (orders @ [ "note", false ]) ])
             (complete [ tbl Observed "sales" "orders" orders ])
 
-    let sql = sqlFor result (function AddColumn _ -> true | _ -> false)
+    let sql = sqlFor result (function AddRequiredColumn _ -> true | _ -> false)
     Assert.Equal(Some "ALTER TABLE \"sales\".\"orders\" ADD COLUMN \"note\" text NOT NULL", sql)
 
 [<Fact>]

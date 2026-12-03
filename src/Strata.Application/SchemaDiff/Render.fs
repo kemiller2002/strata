@@ -73,6 +73,8 @@ module Render =
             sprintf "alter-column-type  %s.%s -> %s" (QualifiedName.display table) column.Text newType
         | AddColumn (table, column) ->
             sprintf "add-column         %s.%s" (QualifiedName.display table) column.Text
+        | AddRequiredColumn (table, column) ->
+            sprintf "add-required-column %s.%s" (QualifiedName.display table) column.Text
         | AddConstraint (table, name, kind, _) ->
             sprintf
                 "add-constraint     %s %s %s"

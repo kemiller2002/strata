@@ -82,8 +82,8 @@ In an Echelon repository, let Conditor install the release the Registry's
 executable's identity before anything runs. By hand:
 
 ```bash
-curl -fsSLO https://github.com/kemiller2002/strata/releases/download/v0.1.1/strata-linux-x64.tar.gz
-curl -fsSLO https://github.com/kemiller2002/strata/releases/download/v0.1.1/native-checksums.txt
+curl -fsSLO https://github.com/kemiller2002/strata/releases/download/v0.1.2/strata-linux-x64.tar.gz
+curl -fsSLO https://github.com/kemiller2002/strata/releases/download/v0.1.2/native-checksums.txt
 grep ' strata-linux-x64.tar.gz$' native-checksums.txt | sha256sum -c
 tar -xzf strata-linux-x64.tar.gz      # a single `strata` executable
 ```
@@ -528,7 +528,7 @@ This table is the honest map of coverage. Measured, not aspirational.
 
 | Object | Created | Compared for drift | Notes |
 |---|---|---|---|
-| Tables, columns | ✅ | ✅ | Defaults and checks via shadow normalisation |
+| Tables, columns | ✅ | ✅ | Defaults and checks via shadow normalisation. An added `NOT NULL` column with no default is `requires-approval`: PostgreSQL refuses it on a table that holds rows, and Strata does not read data. Changing an existing column's nullability is not modelled |
 | Constraints | ✅ | ✅ | Unnamed ones matched by **definition**, never a fabricated name. A named CHECK whose expression changed is replaced in place — see below |
 | Views | ✅ | ✅ | Declared DDL round-tripped through the server |
 | Materialized views | ✅ | ✅ | Compared like views, through the server. A changed one is **dropped, recreated and refreshed** (no `CREATE OR REPLACE` exists), which discards the stored result: the gate returns `block`. Disclosed as not-compared only if the declaration could not be normalised |

@@ -53,6 +53,14 @@ module ProposedChange =
         | AlterColumnType of table: QualifiedName * column: Identifier * newType: string
         /// Adds a column. Additive.
         | AddColumn of table: QualifiedName * column: Identifier
+        /// Adds a NOT NULL column with no default (strata#40).
+        ///
+        /// Additive to readers, like `AddColumn`, but not to the data:
+        /// PostgreSQL has no value to give the rows already stored, so the
+        /// statement fails with 23502 on any table that holds one. It succeeds
+        /// only on an empty table, which Strata cannot see without reading
+        /// data — the same position as `AddConstraint`, and judged the same way.
+        | AddRequiredColumn of table: QualifiedName * column: Identifier
         /// Renames a relation, preserving its data.
         ///
         /// NOT inferable from two snapshots — a rename and a drop-plus-add look
@@ -345,6 +353,7 @@ module ProposedChange =
             | DropTable _ -> "drop-table"
             | AlterColumnType _ -> "alter-column-type"
             | AddColumn _ -> "add-column"
+            | AddRequiredColumn _ -> "add-required-column"
             | CreateSchema _ -> "create-schema"
             | GrantPrivileges _ -> "grant"
             | RevokePrivileges _ -> "revoke"
@@ -403,6 +412,7 @@ module ProposedChange =
             | DropTable table
             | AlterColumnType (table, _, _)
             | AddColumn (table, _)
+            | AddRequiredColumn (table, _)
             | CreateTable table
             | CreateEnumType table
             | DropEnumType table
@@ -543,6 +553,9 @@ module ProposedChange =
             | DropConstraint _
             | UnclassifiedChange _ -> true
             | AddColumn _
+            // Destroys nothing. It can FAIL, loudly and whole, which the gate
+            // reports; this predicate is about what a change takes away.
+            | AddRequiredColumn _
             | CreateSchema _
             // Additive to the type. The transaction-level hazard is real and is
             // reported by the diff as a disclosure, but this predicate is about

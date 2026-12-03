@@ -568,9 +568,19 @@ module ShadowNormalisation =
                                             JOIN pg_catalog.pg_attrdef d
                                               ON d.adrelid = a.attrelid AND d.adnum = a.attnum
                                             WHERE a.attrelid = '%s'::regclass AND a.attnum > 0
+                                            ORDER BY a.attnum
                                             """
                                             quoted)
 
+                                // Both ORDER BYs are what makes the artifact
+                                // byte-stable (NFR-001, strata#39). Without one
+                                // the rows come back in whatever order the
+                                // planner's scan yields: by name from an index
+                                // scan, in declaration order from a sequential
+                                // one, and the planner's choice changes with
+                                // catalog statistics. Columns go by position and
+                                // checks by name, the order the catalog side
+                                // (CatalogQueries) already reads them in.
                                 let checks =
                                     queryPairs (
                                         sprintf
@@ -579,6 +589,7 @@ module ShadowNormalisation =
                                                    pg_catalog.pg_get_constraintdef(con.oid)
                                             FROM pg_catalog.pg_constraint con
                                             WHERE con.conrelid = '%s'::regclass AND con.contype = 'c'
+                                            ORDER BY con.conname
                                             """
                                             quoted)
 
