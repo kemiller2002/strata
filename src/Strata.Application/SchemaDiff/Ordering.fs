@@ -122,6 +122,7 @@ module Ordering =
         | RenameTable _
         | CreateTable _ -> Phase.Relations
         | AddColumn _
+        | AddRequiredColumn _
         | DropRoutine _
         | DropConstraint _ -> Phase.ColumnsAndConstraintReleases
         | AlterColumnType _

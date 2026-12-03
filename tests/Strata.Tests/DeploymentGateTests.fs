@@ -92,6 +92,19 @@ let ``additive changes are allowed even under an incomplete scope`` () =
     Assert.Equal(Allow, created.Verdict)
 
 [<Fact>]
+let ``a NOT NULL column with no default requires approval under any scope, and says how to check`` () =
+    // strata#40. It breaks no reader, but PostgreSQL refuses it on a table that
+    // holds a row, and Strata does not read data: judged as a new CHECK is.
+    for scope in [ emptyScope; completeScope ] do
+        let result = run SemanticGraph.empty scope [ AddRequiredColumn(orders, id' "reference") ]
+        let finding = List.head result.Findings
+
+        Assert.Equal(RequiresApproval, result.Verdict)
+        Assert.Equal(2, Verdict.exitCode result.Verdict)
+        Assert.Contains("empty table", finding.Rationale)
+        Assert.Contains("holds no rows", finding.NextSafeMove)
+
+[<Fact>]
 let ``truncate is blocked unconditionally`` () =
     // No predicate can narrow it; §11.3 lists it separately from DELETE.
     let result = run SemanticGraph.empty completeScope [ TruncateTable orders ]
@@ -208,6 +221,7 @@ let private everyChange : Change list =
       DropTable orders
       AlterColumnType(orders, id' "c", "bigint")
       AddColumn(orders, id' "c")
+      AddRequiredColumn(orders, id' "c")
       RenameTable(orders, qn "sales" "orders_v2")
       RenameColumn(orders, id' "a", id' "b")
       CreateSchema(id' "sales")

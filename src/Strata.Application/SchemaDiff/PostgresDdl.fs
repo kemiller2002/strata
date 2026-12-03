@@ -340,7 +340,7 @@ module PostgresDdl =
                      | Some schema -> sprintf "%s.%s" (quote schema) (quote index)
                      | None -> quote index))
 
-        | AddColumn (table, column) ->
+        | AddColumn (table, column) | AddRequiredColumn (table, column) ->
             desiredTable table
             |> Option.bind (fun t -> t.Columns |> List.tryFind (fun c -> Identifier.sameName c.Name column))
             // A column whose default expression Strata does not carry cannot be

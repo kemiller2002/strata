@@ -148,6 +148,30 @@ module DeploymentGate =
               AffectedSources = []
               NextSafeMove = "Proceed." }
 
+        // Judged as `AddConstraint` is: it breaks no reader, but PostgreSQL
+        // refuses it (23502) on any table holding a row, and whether this one
+        // holds any is data Strata does not read. Allowing it waved through a
+        // statement certain to fail on most real tables (strata#40).
+        | AddRequiredColumn (table, column) ->
+            { Change = change
+              Verdict = RequiresApproval
+              Detected =
+                sprintf
+                    "adds column %s.%s NOT NULL with no default"
+                    (QualifiedName.display table)
+                    column.Display
+              Rationale =
+                "Breaks no reader, but fails against existing rows: PostgreSQL has no value to give the rows already stored, \
+                 so the statement succeeds only on an empty table. Strata does not inspect data and cannot confirm the table is empty."
+              AffectedSources = []
+              NextSafeMove =
+                sprintf
+                    "Verify %s holds no rows (e.g. SELECT 1 FROM %s LIMIT 1), then approve. If it holds rows, stage it: \
+                     declare the column nullable, backfill it, then require it with a named CHECK (%s IS NOT NULL)."
+                    (QualifiedName.display table)
+                    (QualifiedName.display table)
+                    column.Display }
+
         | CreateTable table ->
             { Change = change
               Verdict = Allow

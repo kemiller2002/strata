@@ -270,6 +270,118 @@ let ``the same project compiles to the same bytes twice`` () =
             Assert.Equal(0, (Cli.run [ "compile"; "--project"; root; "--connection"; connection; "--out"; second ]).ExitCode)
             Assert.Equal(File.ReadAllText first, File.ReadAllText second)))
 
+/// strata#39's table: six named CHECKs declared out of name order.
+let private manyChecks =
+    [ "strata.json", manifest [ "schema/cli/tables/item.sql" ]
+      "schema/cli/tables/item.sql",
+      "CREATE TABLE cli.item (\n\
+           id bigint GENERATED ALWAYS AS IDENTITY,\n\
+           kind text NOT NULL, code text NOT NULL, route text, status integer, ref text NOT NULL, owner text,\n\
+           CONSTRAINT item_pkey PRIMARY KEY (id),\n\
+           CONSTRAINT item_kind_size CHECK (char_length(kind) BETWEEN 1 AND 200),\n\
+           CONSTRAINT item_code_size CHECK (char_length(code) BETWEEN 1 AND 100),\n\
+           CONSTRAINT item_route_size CHECK (route IS NULL OR char_length(route) <= 200),\n\
+           CONSTRAINT item_status_range CHECK (status IS NULL OR status BETWEEN 100 AND 599),\n\
+           CONSTRAINT item_ref_size CHECK (char_length(ref) BETWEEN 1 AND 100),\n\
+           CONSTRAINT item_owner_size CHECK (owner IS NULL OR char_length(owner) <= 100)\n\
+       );" ]
+
+[<RequiresCliAndPostgres>]
+let ``a table's checks compile to the same bytes whichever plan the server picks`` () =
+    // strata#39. The checks were read from pg_constraint with no ORDER BY, so
+    // their order was whatever scan the planner chose: an index scan returns
+    // them by name, a sequential scan in declaration order. About one compile
+    // in twenty differed. Repeating a compile only finds that by luck, so this
+    // also pins the planner each way through the connection's own settings:
+    // both scans must give the bytes the unpinned compiles give.
+    database (fun connection ->
+        project manyChecks (fun root ->
+            let compile (index: int) (settings: string) =
+                let out = Path.Combine(root, sprintf "c%d.strata" index)
+                let target = if settings = "" then connection else connection + ";Options=" + settings
+                let outcome = Cli.run [ "compile"; "--project"; root; "--connection"; target; "--out"; out ]
+                Assert.True((outcome.ExitCode = 0), outcome.Output)
+                File.ReadAllBytes out
+
+            let builds =
+                [ "-c enable_indexscan=off -c enable_bitmapscan=off"
+                  "-c enable_seqscan=off"
+                  ""; ""; ""; ""; "" ]
+                |> List.mapi compile
+
+            let distinct = builds |> List.map Convert.ToBase64String |> List.distinct
+            Assert.Equal(1, List.length distinct)))
+
+/// Two tables in the same schema; `withNote` lists the ones that gain a
+/// `note text NOT NULL` column with no default.
+let private requiredColumn (withNote: string list) =
+    let table name =
+        sprintf
+            "CREATE TABLE cli.%s (id bigint PRIMARY KEY, name text NOT NULL%s);"
+            name
+            (if List.contains name withNote then ", note text NOT NULL" else "")
+
+    [ "strata.json", manifest [ "schema/cli/tables/filled.sql"; "schema/cli/tables/vacant.sql" ]
+      "schema/cli/tables/filled.sql", table "filled"
+      "schema/cli/tables/vacant.sql", table "vacant" ]
+
+[<RequiresCliAndPostgres>]
+let ``adding a NOT NULL column with no default requires approval, and fails safely on a table with rows`` () =
+    // strata#40. It was ALLOW, so the gate waved through a statement that
+    // PostgreSQL refuses (23502) on any table holding a row. Strata does not
+    // read data, so the verdict cannot depend on the rows: an empty table (the
+    // control) and a populated one are classified alike, and the approver is
+    // told what to check, as for a new CHECK.
+    database (fun connection ->
+        use c = new NpgsqlConnection(connection)
+
+        let scalar (sql: string) =
+            if c.State <> Data.ConnectionState.Open then c.Open()
+            use command = new NpgsqlCommand(sql, c)
+            command.ExecuteScalar() |> string
+
+        let hasNote table =
+            scalar (sprintf "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'cli' AND table_name = '%s' AND column_name = 'note'" table)
+
+        project (requiredColumn []) (fun root ->
+            let applied = Cli.run [ "apply"; "--project"; root; "--connection"; connection; "--confirm" ]
+            Assert.True((applied.ExitCode = 0), applied.Output))
+
+        scalar "INSERT INTO cli.filled (id, name) VALUES (1, 'a'), (2, 'b'), (3, 'c') RETURNING 0" |> ignore
+
+        // The control: the empty table.
+        project (requiredColumn [ "vacant" ]) (fun root ->
+            let planned = Cli.run [ "plan"; "--project"; root; "--connection"; connection ]
+            Assert.Equal(2, planned.ExitCode)
+            Assert.Contains("gate verdict REQUIRES-APPROVAL", planned.Stdout)
+            Assert.Contains("add-required-column cli.vacant.note", planned.Stdout)
+
+            let unapproved = Cli.run [ "apply"; "--project"; root; "--connection"; connection; "--confirm" ]
+            Assert.Equal(2, unapproved.ExitCode)
+            Assert.Equal("0", hasNote "vacant")
+
+            let approved = Cli.run [ "apply"; "--project"; root; "--connection"; connection; "--confirm"; "--approve" ]
+            Assert.True((approved.ExitCode = 0), approved.Output)
+            Assert.Equal("1", hasNote "vacant"))
+
+        // The populated table: classified the same way, and approving it does
+        // not make it succeed — the plan rolls back whole.
+        project (requiredColumn [ "vacant"; "filled" ]) (fun root ->
+            let planned = Cli.run [ "plan"; "--project"; root; "--connection"; connection ]
+            Assert.Equal(2, planned.ExitCode)
+            Assert.Contains("gate verdict REQUIRES-APPROVAL", planned.Stdout)
+            Assert.Contains("add-required-column cli.filled.note", planned.Stdout)
+
+            let unapproved = Cli.run [ "apply"; "--project"; root; "--connection"; connection; "--confirm" ]
+            Assert.Equal(2, unapproved.ExitCode)
+
+            let approved = Cli.run [ "apply"; "--project"; root; "--connection"; connection; "--confirm"; "--approve" ]
+            Assert.Equal(1, approved.ExitCode)
+            Assert.Contains("23502", approved.Output)
+            Assert.Contains("ROLLED BACK", approved.Stdout)
+            Assert.Equal("0", hasNote "filled")
+            Assert.Equal("3", scalar "SELECT count(*) FROM cli.filled")))
+
 [<RequiresCliAndPostgres>]
 let ``deploy applies an artifact with the project deleted, and drift then reports a match`` () =
     // The guarantee, as a test rather than a paragraph: deploy reads the
