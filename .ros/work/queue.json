@@ -2118,10 +2118,10 @@
       "description": "strata apply only warned when a project broke its own invariants and then deployed it. Adds the opt-in rule applicationRolesHoldNoTablePrivileges and lets newer SDKs build the repository.",
       "tags": [],
       "priority": "medium",
-      "status": "ready",
+      "status": "complete",
       "attachments": [],
       "createdAt": "2026-12-27T21:35:30.000Z",
-      "updatedAt": "2026-12-27T21:35:30.000Z",
+      "updatedAt": "2026-12-27T21:35:35.000Z",
       "createdBy": "claude-code",
       "createdByActor": {
         "kind": "agent",

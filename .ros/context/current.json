@@ -4,7 +4,7 @@
   "repository": "strata",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-11T12:16:16.430Z",
-  "updatedAt": "2026-12-27T21:35:30.000Z",
+  "updatedAt": "2026-12-27T21:35:35.000Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -3420,13 +3420,43 @@
     {
       "id": "WI-0122",
       "type": "task",
-      "state": "active",
-      "semanticState": "active",
-      "evidence": [],
-      "updatedAt": "2026-12-27T21:35:30.000Z",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "src/Strata.Cli/Program.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/results/WI-0122/strata.trx"
+        }
+      ],
+      "updatedAt": "2026-12-27T21:35:35.000Z",
       "telemetryExecutionIds": [
         "EXE-20261227T213531609Z-593beecf"
-      ]
+      ],
+      "latestCheckpoint": {
+        "id": "0f17d6c4da79e30becfb207e",
+        "recordedAt": "2026-12-27T21:35:34.000Z",
+        "executionId": "EXE-20261227T213531609Z-593beecf",
+        "repository": "strata",
+        "branch": "claude/apply-enforces-invariants",
+        "commit": "b9138fc63d3a8f8c75642102db27467da9df3499",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/strata"
+        },
+        "remoteBranch": "claude/apply-enforces-invariants",
+        "remoteCommit": "b9138fc63d3a8f8c75642102db27467da9df3499",
+        "summary": "Apply enforces declared invariants; add an application-role invariant: applied and pushed",
+        "nextAction": "Complete",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      },
+      "completedAt": "2026-12-27T21:35:35.000Z"
     }
   ]
 }
