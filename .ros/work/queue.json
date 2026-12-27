@@ -2174,6 +2174,27 @@
       },
       "source": "manual",
       "sourceReference": null
+    },
+    {
+      "id": "WI-0125",
+      "title": "Apply refuses rules asked for wrongly; the application-role rule covers writes on views",
+      "description": "apply only warned, then deployed, when strata.json named an unknown rule, a role no grant mentions, or the role rule with no roles; compile refuses the same projects. The application-role rule also passed write privileges on a view, which PostgreSQL carries out on the table beneath.",
+      "tags": [],
+      "priority": "high",
+      "status": "complete",
+      "attachments": [],
+      "createdAt": "2026-12-27T23:22:54.000Z",
+      "updatedAt": "2026-12-27T23:34:50.000Z",
+      "createdBy": "claude-code",
+      "createdByActor": {
+        "kind": "agent",
+        "id": "claude-code",
+        "provider": "anthropic",
+        "model": "unknown",
+        "runtime": "claude-code"
+      },
+      "source": "manual",
+      "sourceReference": null
     }
   ]
 }

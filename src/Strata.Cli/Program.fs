@@ -197,7 +197,7 @@ PROJECT LAYOUT
   default would fail every existing project on upgrade, and a check everyone
   disables protects nobody. A name this build does not recognise is an ERROR,
   never a no-op — a misspelled rule that reads as "no rule" leaves a project
-  believing it has a control it does not have.
+  believing it has a control it does not have. `compile` and `apply` refuse it.
 
       everyTableHasAPrimaryKey  a table with no primary key has no identity, so
                                 nothing can reference or de-duplicate its rows
@@ -210,7 +210,9 @@ PROJECT LAYOUT
       applicationRolesHoldNoTablePrivileges
                                 a role in "applicationRoles" with any privilege on
                                 a table reads or changes it past the routines
-                                written to guard it. Needs "applicationRoles":
+                                written to guard it. So does a write on a view,
+                                which PostgreSQL carries out on the table beneath;
+                                SELECT on a view passes. Needs "applicationRoles":
                                 ["app_runtime"] beside "invariants". Sees declared
                                 grants only: not ownership, not role membership.
 
@@ -764,7 +766,15 @@ let private run argv =
 
                 // `apply` is a deployment with no artifact between the project
                 // and the database, so the rule has to be true here or nowhere.
-                if wantsApply && not (List.isEmpty loaded.Violations) then
+                // A rule asked for wrongly is a rule that is not on, so it
+                // refuses too. The warnings above say what is wrong with each.
+                if wantsApply && not (List.isEmpty loaded.Misasked) then
+                    eprintfn
+                        "error: strata.json asks for its rules wrongly in %d place(s). Nothing was applied."
+                        (List.length loaded.Misasked)
+
+                    1
+                elif wantsApply && not (List.isEmpty loaded.Violations) then
                     eprintfn
                         "error: the project breaks %d invariant(s) it declares. Nothing was applied."
                         (List.length loaded.Violations)

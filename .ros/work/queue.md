@@ -133,3 +133,4 @@
 | WI-0122 | Apply enforces declared invariants; add an application-role invariant | complete |  | medium |
 | WI-0123 | PUBLIC holds EXECUTE on new functions unless it is revoked: decide how Strata surfaces it | captured |  | medium |
 | WI-0124 | Test statement-effect rules that no test checked | complete |  | medium |
+| WI-0125 | Apply refuses rules asked for wrongly; the application-role rule covers writes on views | complete |  | high |

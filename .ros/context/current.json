@@ -4,7 +4,7 @@
   "repository": "strata",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-11T12:16:16.430Z",
-  "updatedAt": "2026-12-27T21:51:19.000Z",
+  "updatedAt": "2026-12-27T23:34:50.000Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -3498,6 +3498,31 @@
         }
       },
       "completedAt": "2026-12-27T21:51:19.000Z"
+    },
+    {
+      "id": "WI-0125",
+      "type": "task",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "src/Strata.Application/Invariants.fs"
+        },
+        {
+          "type": "implementation",
+          "path": "src/Strata.Cli/Program.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/results/WI-0125/strata.trx"
+        }
+      ],
+      "updatedAt": "2026-12-27T23:34:50.000Z",
+      "telemetryExecutionIds": [
+        "EXE-20261227T232255370Z-354175ad"
+      ],
+      "completedAt": "2026-12-27T23:34:50.000Z"
     }
   ]
 }

@@ -376,15 +376,17 @@ or move it out of the tree.
 
 ### Declared invariants
 
-Rules the project asserts about *itself*, checked at compile time. All opt-in; a
-name this build does not recognise is an **error**, never a silent no-op.
+Rules the project asserts about *itself*, checked by `compile` and `apply`, and
+reported as warnings by `plan`. All opt-in; a name this build does not recognise
+is an **error**, never a silent no-op. So is an application role that no grant
+mentions, and the role rule with no `"applicationRoles"`.
 
 | Invariant | What it catches |
 |---|---|
 | `everyTableHasAPrimaryKey` | A table with no identity — nothing can reference or de-duplicate its rows |
 | `noGrantsToPublic` | `PUBLIC` includes every current *and future* role |
 | `everyForeignKeyIsIndexed` | Every delete on the parent scans the child, and locks while it does |
-| `applicationRolesHoldNoTablePrivileges` | A role named in `"applicationRoles"` with any privilege on a table or column, which bypasses the routines that guard it. Declared grants only: not ownership, not role membership |
+| `applicationRolesHoldNoTablePrivileges` | A role named in `"applicationRoles"` with any privilege on a table or column, which bypasses the routines that guard it, or with any privilege but `SELECT` on a view, because PostgreSQL carries a write on a simple view out on the table beneath it. Strata does not work out which views are simple: it refuses the grant on every plain view, even one whose writes an `INSTEAD OF` trigger made outside the project handles. Declared grants only: not ownership, not role membership |
 
 ---
 

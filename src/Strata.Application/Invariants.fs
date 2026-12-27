@@ -65,7 +65,7 @@ module Invariants =
     let applicationRolesHoldNoTablePrivileges =
         { Name = "applicationRolesHoldNoTablePrivileges"
           Summary =
-            "an application role with a privilege on a table reads or changes it past every routine written to guard it" }
+            "an application role with a privilege on a table, or a write on a view of one, reads or changes it past every routine written to guard it" }
 
     /// Every rule this build knows. Named individually rather than discovered by
     /// reflection: a rule that appears because someone added a type is a rule
@@ -152,10 +152,19 @@ module Invariants =
     ///
     /// PUBLIC counts, because every application role is a member of it.
     ///
-    /// A relation the project declares as something other than a table is not
-    /// at fault: a view is a deliberate interface. One the project does not
-    /// declare IS, because Strata cannot say what it is and the quiet direction
-    /// is the wrong one.
+    /// SELECT on a view is not at fault: a view is a deliberate interface to
+    /// read through. Any other privilege on one is, because PostgreSQL carries a
+    /// write on a simple view out on the table beneath it, with the view
+    /// owner's privileges. The model does not say which views are simple, and
+    /// the rule does not need it: a write on any other view fails unless an
+    /// INSTEAD OF trigger or a rule takes it, and a project cannot declare
+    /// either on a view, so the grant is a way past the routines or it is
+    /// useless. A trigger or rule made outside the project is out of sight, and
+    /// the grant is refused there too. A materialized view takes no writes at
+    /// all.
+    ///
+    /// A relation the project does not declare is at fault, because Strata
+    /// cannot say what it is and the quiet direction is the wrong one.
     ///
     /// What this cannot see is a privilege that is not a declared grant: a role
     /// that owns the table, one inherited through membership of another role, or
@@ -164,32 +173,49 @@ module Invariants =
         let fold (role: string) = role.ToUpperInvariant()
         let covered = "PUBLIC" :: (applicationRoles |> List.map fold) |> Set.ofList
 
-        let notTables =
-            snapshot.Objects
-            |> List.choose (fun o ->
-                match o with
-                | ViewObject v -> Some(QualifiedName.display v.Name)
-                | SequenceObject s -> Some(QualifiedName.display s.Name)
+        let named (choose: SchemaObject -> QualifiedName option) =
+            snapshot.Objects |> List.choose choose |> List.map QualifiedName.display |> Set.ofList
+
+        let views =
+            named (function
+                | ViewObject v when not v.IsMaterialized -> Some v.Name
                 | _ -> None)
-            |> Set.ofList
+
+        let harmless =
+            named (function
+                | ViewObject v when v.IsMaterialized -> Some v.Name
+                | SequenceObject s -> Some s.Name
+                | _ -> None)
+
+        /// The privileges at fault, and what they are on when it is not a table.
+        let faults (name: QualifiedName) (privileges: string list) =
+            let shown = QualifiedName.display name
+
+            if harmless.Contains shown then [], ""
+            elif views.Contains shown then privileges |> List.filter (fun p -> p <> "SELECT"), " on a view"
+            else privileges, ""
 
         grants
         |> List.filter (fun g -> covered.Contains(fold g.Grantee))
         |> List.choose (fun g ->
             match g.Target with
             | GrantTarget.Relation name
-            | GrantTarget.RelationColumn (name, _) when not (notTables.Contains(QualifiedName.display name)) ->
-                Some
-                    { Rule = applicationRolesHoldNoTablePrivileges.Name
-                      Object = name
-                      Detail =
-                        sprintf
-                            "grants %s%s to %s"
-                            (String.concat ", " g.Privileges)
-                            (match g.Target with
-                             | GrantTarget.RelationColumn (_, column) -> sprintf " on column %s" column.Text
-                             | _ -> "")
-                            g.Grantee }
+            | GrantTarget.RelationColumn (name, _) ->
+                match faults name g.Privileges with
+                | [], _ -> None
+                | privileges, where ->
+                    Some
+                        { Rule = applicationRolesHoldNoTablePrivileges.Name
+                          Object = name
+                          Detail =
+                            sprintf
+                                "grants %s%s%s to %s"
+                                (String.concat ", " privileges)
+                                (match g.Target with
+                                 | GrantTarget.RelationColumn (_, column) -> sprintf " on column %s" column.Text
+                                 | _ -> "")
+                                where
+                                g.Grantee }
             | _ -> None)
 
     /// What is wrong with how a project asked for its rules, as opposed to what

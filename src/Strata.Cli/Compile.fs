@@ -38,6 +38,11 @@ type Loaded =
       /// Every file-level and declaration-level problem, as
       /// `(path, reason)`. Empty means the project was read whole.
       Problems: (string * string) list
+      /// The `Problems` that are about how `strata.json` asks for its rules.
+      ///
+      /// Kept apart as well because `apply` may carry on past a file it could
+      /// not read, and may not carry on past a rule that is not on.
+      Misasked: string list
       /// Rules the project declared about itself and broke.
       ///
       /// Separate from `Problems` because they are a different KIND of wrong: a
@@ -60,7 +65,17 @@ let load (parser: Strata.Analysis.DialectPort.IDialectParser) (projectRoot: stri
                 parser
                 (project.Files |> List.map (fun f -> f.Path, Some f.Schema, f.Contents))
 
-        let unknownRules = Invariants.unknown project.Manifest.Invariants
+        // An unrecognised rule name is reported as a project problem, not
+        // ignored. A control someone believes is on and is not is worse
+        // than one they never asked for.
+        let misasked =
+            (Invariants.unknown project.Manifest.Invariants
+             |> List.map (fun name ->
+                 sprintf
+                     "declares an invariant this build does not know: '%s'. Known invariants: %s"
+                     name
+                     (Invariants.all |> List.map (fun r -> r.Name) |> String.concat ", ")))
+            @ Invariants.misconfigured project.Manifest.Invariants project.Manifest.ApplicationRoles declared.Grants
 
         Ok
             { Project = project
@@ -68,18 +83,8 @@ let load (parser: Strata.Analysis.DialectPort.IDialectParser) (projectRoot: stri
               Problems =
                 project.Failures
                 @ (declared.Failures |> List.map (fun f -> f.Path, f.Reason))
-                // An unrecognised rule name is reported as a project problem, not
-                // ignored. A control someone believes is on and is not is worse
-                // than one they never asked for.
-                @ (unknownRules
-                   |> List.map (fun name ->
-                       "strata.json",
-                       sprintf
-                           "declares an invariant this build does not know: '%s'. Known invariants: %s"
-                           name
-                           (Invariants.all |> List.map (fun r -> r.Name) |> String.concat ", ")))
-                @ (Invariants.misconfigured project.Manifest.Invariants project.Manifest.ApplicationRoles declared.Grants
-                   |> List.map (fun reason -> "strata.json", reason))
+                @ (misasked |> List.map (fun reason -> "strata.json", reason))
+              Misasked = misasked
               Violations =
                 Invariants.check project.Manifest.Invariants project.Manifest.ApplicationRoles declared.Snapshot declared.Grants }
 

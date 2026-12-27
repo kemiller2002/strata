@@ -324,6 +324,72 @@ let ``apply refuses a project that breaks a rule it declares, as compile does`` 
             use command = new NpgsqlCommand("SELECT to_regclass('cli.loose') IS NULL", c)
             Assert.True(command.ExecuteScalar() :?> bool)))
 
+[<RequiresCliAndPostgres>]
+let ``apply refuses rules asked for wrongly, as compile does`` () =
+    // Each project grants a role the table outright and believes a rule forbids
+    // it. A warning followed by a deployment is the rule being off.
+    let asking (rules: string) (roles: string) (grantee: string) =
+        [ "strata.json",
+          sprintf
+              "{\"include\":[\"schema/cli/tables/thing.sql\",\"schema/cli/grants/role.sql\"],\"invariants\":[%s]%s}"
+              rules
+              roles
+          "schema/cli/tables/thing.sql", "CREATE TABLE cli.thing (id bigint PRIMARY KEY);"
+          "schema/cli/grants/role.sql", sprintf "GRANT SELECT ON cli.thing TO %s;" grantee ]
+
+    let roleRule = "\"applicationRolesHoldNoTablePrivileges\""
+    let named role = sprintf ",\"applicationRoles\":[\"%s\"]" role
+
+    let misasked =
+        [ asking "\"noGrantToPublic\"" "" "PUBLIC", "'noGrantToPublic'"
+          asking roleRule (named "strata_awkward_rol") "strata_awkward_role", "'strata_awkward_rol'"
+          asking roleRule "" "strata_awkward_role", "it would check nothing"
+          asking "" (named "strata_awkward_role") "strata_awkward_role", "does not declare the invariant" ]
+
+    database (fun connection ->
+        for files, reason in misasked do
+            project files (fun root ->
+                let run command flags = Cli.run ([ command; "--project"; root; "--connection"; connection ] @ flags)
+
+                // `plan` still reports and carries on: a person is reading it.
+                let planned = run "plan" []
+                Assert.Contains(reason, planned.Output)
+                Assert.Contains("creates cli.thing", planned.Output)
+
+                let compiled = run "compile" [ "--out"; Path.Combine(root, "out.strata") ]
+                Assert.True((compiled.ExitCode = 1), compiled.Output)
+
+                let applied = run "apply" [ "--confirm"; "--approve" ]
+                Assert.True((applied.ExitCode = 1), applied.Output)
+                Assert.Contains(reason, applied.Output)
+                Assert.Contains("Nothing was applied", applied.Output)
+
+                use c = new NpgsqlConnection(connection)
+                c.Open()
+                use command = new NpgsqlCommand("SELECT to_regclass('cli.thing') IS NULL", c)
+                Assert.True(command.ExecuteScalar() :?> bool)))
+
+[<RequiresCliAndPostgres>]
+let ``apply refuses an application role that may write through a view`` () =
+    let through (privileges: string) =
+        [ "strata.json",
+          "{\"include\":[\"schema/cli/tables/thing.sql\",\"schema/cli/views/thing_v.sql\",\"schema/cli/grants/role.sql\"],\"invariants\":[\"applicationRolesHoldNoTablePrivileges\"],\"applicationRoles\":[\"strata_awkward_role\"]}"
+          "schema/cli/tables/thing.sql", "CREATE TABLE cli.thing (id bigint PRIMARY KEY);"
+          "schema/cli/views/thing_v.sql", "CREATE VIEW cli.thing_v AS SELECT id FROM cli.thing;"
+          "schema/cli/grants/role.sql", sprintf "GRANT %s ON cli.thing_v TO strata_awkward_role;" privileges ]
+
+    database (fun connection ->
+        let apply (files: (string * string) list) (expected: int) (said: string) =
+            project files (fun root ->
+                let outcome =
+                    Cli.run [ "apply"; "--project"; root; "--connection"; connection; "--confirm"; "--approve" ]
+
+                Assert.True((outcome.ExitCode = expected), outcome.Output)
+                Assert.Contains(said, outcome.Output))
+
+        apply (through "SELECT, DELETE") 1 "cli.thing_v: grants DELETE on a view to strata_awkward_role"
+        apply (through "SELECT") 0 "Applied")
+
 /// strata#39's table: six named CHECKs declared out of name order.
 let private manyChecks =
     [ "strata.json", manifest [ "schema/cli/tables/item.sql" ]

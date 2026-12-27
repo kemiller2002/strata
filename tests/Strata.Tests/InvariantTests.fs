@@ -149,6 +149,48 @@ let ``a role the project does not call an application's is its own business`` ()
 let ``an application role holds what PUBLIC holds`` () =
     Assert.Single(checkRoles [ onParent "PUBLIC" [ "SELECT" ]; callable ]) |> ignore
 
+let private checkOnView isMaterialized target privileges =
+    let view =
+        { Name = qn "shop" "parent_v"
+          Columns = []
+          IsMaterialized = isMaterialized
+          Definition = ""
+          Scope = Managed }
+
+    Invariants.check
+        [ rule ]
+        [ "app" ]
+        { snapshotOf [ table "parent" ] with Objects = [ ViewObject view ] }
+        [ on target "app" privileges ]
+
+let private parentView = GrantTarget.Relation(qn "shop" "parent_v")
+
+[<Theory>]
+[<InlineData("INSERT")>]
+[<InlineData("UPDATE")>]
+[<InlineData("DELETE")>]
+let ``a write on a view is a write on the table beneath it`` (privilege: string) =
+    // PostgreSQL carries a write on a simple view out on its table, with the
+    // view owner's privileges.
+    let violation = Assert.Single(checkOnView false parentView [ privilege; "SELECT" ])
+    Assert.Equal("shop.parent_v", QualifiedName.display violation.Object)
+    Assert.Equal(sprintf "grants %s on a view to app" privilege, violation.Detail)
+
+[<Fact>]
+let ``a write on a column of a view is a violation too`` () =
+    let column = GrantTarget.RelationColumn(qn "shop" "parent_v", id' "id")
+    Assert.Contains("UPDATE on column id", Assert.Single(checkOnView false column [ "UPDATE" ]).Detail)
+
+[<Fact>]
+let ``reading a view is not a violation`` () =
+    Assert.Empty(checkOnView false parentView [ "SELECT" ])
+
+[<Fact>]
+let ``a materialized view takes no writes, so a grant on one passes`` () =
+    // GRANT ALL on one is expanded to every table privilege; PostgreSQL still
+    // refuses the write.
+    Assert.Empty(checkOnView true parentView [ "DELETE"; "INSERT"; "SELECT"; "UPDATE" ])
+
 [<Fact>]
 let ``a relation the project does not declare is not assumed harmless`` () =
     Assert.Single(checkRoles [ on (GrantTarget.Relation(qn "shop" "elsewhere")) "app" [ "SELECT" ] ]) |> ignore
