@@ -4,7 +4,7 @@
   "repository": "strata",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-11T12:16:16.430Z",
-  "updatedAt": "2026-12-27T21:51:10.000Z",
+  "updatedAt": "2026-12-27T21:51:19.000Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -3461,13 +3461,43 @@
     {
       "id": "WI-0124",
       "type": "task",
-      "state": "active",
-      "semanticState": "active",
-      "evidence": [],
-      "updatedAt": "2026-12-27T21:51:10.000Z",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "tests/Strata.Tests/EffectsTests.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/Strata.Tests/EffectsTests.fs"
+        }
+      ],
+      "updatedAt": "2026-12-27T21:51:19.000Z",
       "telemetryExecutionIds": [
         "EXE-20261227T215112761Z-f3e4cc9e"
-      ]
+      ],
+      "latestCheckpoint": {
+        "id": "147ef60f1545926294cf1e88",
+        "recordedAt": "2026-12-27T21:51:16.000Z",
+        "executionId": "EXE-20261227T215112761Z-f3e4cc9e",
+        "repository": "strata",
+        "branch": "claude/effect-classification-tests",
+        "commit": "af195ee7a810231af09af3def0eedb52ac1a633f",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/strata"
+        },
+        "remoteBranch": "claude/effect-classification-tests",
+        "remoteCommit": "af195ee7a810231af09af3def0eedb52ac1a633f",
+        "summary": "Test statement-effect rules that no test checked: applied and pushed",
+        "nextAction": "Complete",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      },
+      "completedAt": "2026-12-27T21:51:19.000Z"
     }
   ]
 }

@@ -2160,10 +2160,10 @@
       "description": "Tests only: state rules that fault injection showed no test checks.",
       "tags": [],
       "priority": "medium",
-      "status": "ready",
+      "status": "complete",
       "attachments": [],
       "createdAt": "2026-12-27T21:51:09.000Z",
-      "updatedAt": "2026-12-27T21:51:10.000Z",
+      "updatedAt": "2026-12-27T21:51:19.000Z",
       "createdBy": "claude-code",
       "createdByActor": {
         "kind": "agent",
