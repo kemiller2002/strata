@@ -41,7 +41,7 @@ let private snapshotOf (tables: Table list) : SchemaSnapshot =
       Completeness = Strata.Semantic.AnalysisScope.Completeness.empty }
 
 let private check requested tables grants =
-    Invariants.check requested (snapshotOf tables) grants
+    Invariants.check requested [] (snapshotOf tables) grants
 
 // ---- opting in --------------------------------------------------------------
 
@@ -107,6 +107,62 @@ let ``PUBLIC is recognised however it is spelled`` () =
 [<Fact>]
 let ``a grant to a named role is not a violation`` () =
     Assert.Empty(check [ Invariants.noGrantsToPublic.Name ] [] [ grant "app_user" ])
+
+// ---- applicationRolesHoldNoTablePrivileges ----------------------------------
+
+let private rule = Invariants.applicationRolesHoldNoTablePrivileges.Name
+
+let private on target grantee privileges : Grant =
+    { Target = target; Grantee = grantee; Privileges = privileges; Grantable = [] }
+
+let private onParent = on (GrantTarget.Relation(qn "shop" "parent"))
+let private callable = on (GrantTarget.Routine(qn "shop" "list_parents", [ "text" ])) "app" [ "EXECUTE" ]
+let private usage = on (GrantTarget.Schema(id' "shop")) "app" [ "USAGE" ]
+let private checkRoles grants = Invariants.check [ rule ] [ "app" ] (snapshotOf [ table "parent" ]) grants
+
+[<Theory>]
+[<InlineData("SELECT")>]
+[<InlineData("INSERT")>]
+[<InlineData("UPDATE")>]
+[<InlineData("DELETE")>]
+[<InlineData("TRUNCATE")>]
+[<InlineData("TRIGGER")>]
+let ``any table privilege of an application role is a violation`` (privilege: string) =
+    let violation = Assert.Single(checkRoles [ onParent "app" [ privilege ]; callable; usage ])
+    Assert.Equal("shop.parent", QualifiedName.display violation.Object)
+    Assert.Contains(privilege, violation.Detail)
+
+[<Fact>]
+let ``a column of a table is still the table`` () =
+    let column = GrantTarget.RelationColumn(qn "shop" "parent", id' "id")
+    Assert.Contains("column id", Assert.Single(checkRoles [ on column "app" [ "SELECT" ] ]).Detail)
+
+[<Fact>]
+let ``a role that reaches the data through routines passes`` () =
+    Assert.Empty(checkRoles [ callable; usage ])
+
+[<Fact>]
+let ``a role the project does not call an application's is its own business`` () =
+    Assert.Empty(checkRoles [ onParent "reporting" [ "SELECT" ]; callable ])
+
+[<Fact>]
+let ``an application role holds what PUBLIC holds`` () =
+    Assert.Single(checkRoles [ onParent "PUBLIC" [ "SELECT" ]; callable ]) |> ignore
+
+[<Fact>]
+let ``a relation the project does not declare is not assumed harmless`` () =
+    Assert.Single(checkRoles [ on (GrantTarget.Relation(qn "shop" "elsewhere")) "app" [ "SELECT" ] ]) |> ignore
+
+[<Fact>]
+let ``the rule refuses to check nothing`` () =
+    // Asked for without roles, with roles nobody grants to, or with roles and
+    // no rule: each is a control its author believes is on.
+    let misconfigured requested roles = Invariants.misconfigured requested roles [ callable ]
+    Assert.Single(misconfigured [ rule ] []) |> ignore
+    Assert.Contains("'ap'", Assert.Single(misconfigured [ rule ] [ "app"; "ap" ]))
+    Assert.Single(misconfigured [] [ "app" ]) |> ignore
+    Assert.Empty(misconfigured [ rule ] [ "APP" ])
+    Assert.Empty(misconfigured [] [])
 
 // ---- everyForeignKeyIsIndexed -----------------------------------------------
 

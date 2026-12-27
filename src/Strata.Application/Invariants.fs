@@ -62,10 +62,15 @@ module Invariants =
           Summary =
             "an unindexed foreign key makes every delete on the parent scan the child, and takes a lock while it does" }
 
+    let applicationRolesHoldNoTablePrivileges =
+        { Name = "applicationRolesHoldNoTablePrivileges"
+          Summary =
+            "an application role with a privilege on a table reads or changes it past every routine written to guard it" }
+
     /// Every rule this build knows. Named individually rather than discovered by
     /// reflection: a rule that appears because someone added a type is a rule
     /// nobody decided to ship.
-    let all = [ everyTableHasAPrimaryKey; noGrantsToPublic; everyForeignKeyIsIndexed ]
+    let all = [ everyTableHasAPrimaryKey; noGrantsToPublic; everyForeignKeyIsIndexed; applicationRolesHoldNoTablePrivileges ]
 
     let private tables (snapshot: SchemaSnapshot) =
         snapshot.Objects
@@ -138,15 +143,88 @@ module Invariants =
                       "the foreign key on (%s) has no index beginning with those columns"
                       (fk.Columns |> List.map (fun c -> c.Text) |> String.concat ", ") }))
 
+    /// A declared grant on a table, or on a column of one, to a role the
+    /// project names in `applicationRoles`.
+    ///
+    /// ANY privilege, not only SELECT, INSERT, UPDATE and DELETE: TRUNCATE
+    /// empties the table and TRIGGER attaches code to it, and a rule that
+    /// listed the bad ones would be wrong the day PostgreSQL added one.
+    ///
+    /// PUBLIC counts, because every application role is a member of it.
+    ///
+    /// A relation the project declares as something other than a table is not
+    /// at fault: a view is a deliberate interface. One the project does not
+    /// declare IS, because Strata cannot say what it is and the quiet direction
+    /// is the wrong one.
+    ///
+    /// What this cannot see is a privilege that is not a declared grant: a role
+    /// that owns the table, one inherited through membership of another role, or
+    /// one granted outside the project.
+    let private checkApplicationRoles (applicationRoles: string list) (snapshot: SchemaSnapshot) (grants: Grant list) =
+        let fold (role: string) = role.ToUpperInvariant()
+        let covered = "PUBLIC" :: (applicationRoles |> List.map fold) |> Set.ofList
+
+        let notTables =
+            snapshot.Objects
+            |> List.choose (fun o ->
+                match o with
+                | ViewObject v -> Some(QualifiedName.display v.Name)
+                | SequenceObject s -> Some(QualifiedName.display s.Name)
+                | _ -> None)
+            |> Set.ofList
+
+        grants
+        |> List.filter (fun g -> covered.Contains(fold g.Grantee))
+        |> List.choose (fun g ->
+            match g.Target with
+            | GrantTarget.Relation name
+            | GrantTarget.RelationColumn (name, _) when not (notTables.Contains(QualifiedName.display name)) ->
+                Some
+                    { Rule = applicationRolesHoldNoTablePrivileges.Name
+                      Object = name
+                      Detail =
+                        sprintf
+                            "grants %s%s to %s"
+                            (String.concat ", " g.Privileges)
+                            (match g.Target with
+                             | GrantTarget.RelationColumn (_, column) -> sprintf " on column %s" column.Text
+                             | _ -> "")
+                            g.Grantee }
+            | _ -> None)
+
+    /// What is wrong with how a project asked for its rules, as opposed to what
+    /// the rules found.
+    ///
+    /// `applicationRolesHoldNoTablePrivileges` says nothing until the project
+    /// names its application roles, and nothing about a role whose name is
+    /// misspelled. Both are the case `unknown` exists for: a control someone
+    /// believes is on and is not. An application role that can do its work
+    /// holds SOME declared grant, so one no grant mentions is a misspelling
+    /// until shown otherwise.
+    let misconfigured (requested: string list) (applicationRoles: string list) (grants: Grant list) : string list =
+        let rule = applicationRolesHoldNoTablePrivileges.Name
+        let grantees = grants |> List.map (fun g -> g.Grantee.ToUpperInvariant()) |> Set.ofList
+
+        match requested |> List.contains rule, applicationRoles with
+        | false, [] -> []
+        | false, _ -> [ sprintf "names \"applicationRoles\" but does not declare the invariant that reads them: '%s'" rule ]
+        | true, [] -> [ sprintf "declares '%s' but names no \"applicationRoles\", so it would check nothing" rule ]
+        | true, roles ->
+            roles
+            |> List.filter (fun role -> not (grantees.Contains(role.ToUpperInvariant())))
+            |> List.map (sprintf "names the application role '%s', which no grant in the project mentions")
+
     /// Check the rules a project asked for.
     ///
     /// Only the rules NAMED are checked. The result is every violation, not the
     /// first: a build that reports one problem per run makes the author run it
     /// once per problem.
-    let check (requested: string list) (snapshot: SchemaSnapshot) (grants: Grant list) : Violation list =
+    let check (requested: string list) (applicationRoles: string list) (snapshot: SchemaSnapshot) (grants: Grant list) : Violation list =
         let asked name = requested |> List.contains name
 
         [ if asked everyTableHasAPrimaryKey.Name then yield! checkPrimaryKeys snapshot
           if asked noGrantsToPublic.Name then yield! checkPublicGrants grants
-          if asked everyForeignKeyIsIndexed.Name then yield! checkForeignKeyIndexes snapshot ]
+          if asked everyForeignKeyIsIndexed.Name then yield! checkForeignKeyIndexes snapshot
+          if asked applicationRolesHoldNoTablePrivileges.Name then
+              yield! checkApplicationRoles applicationRoles snapshot grants ]
         |> List.sortBy (fun v -> QualifiedName.display v.Object, v.Rule, v.Detail)

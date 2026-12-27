@@ -193,7 +193,7 @@ PROJECT LAYOUT
       }
 
   "invariants" are rules the project declares about ITSELF, checked at compile
-  time and reported as warnings by `plan`. All opt-in: turning them on by
+  time and by `apply`, and reported as warnings by `plan`. All opt-in: turning them on by
   default would fail every existing project on upgrade, and a check everyone
   disables protects nobody. A name this build does not recognise is an ERROR,
   never a no-op — a misspelled rule that reads as "no rule" leaves a project
@@ -207,6 +207,12 @@ PROJECT LAYOUT
                                 the parent scan the child, and locks while it
                                 does. An index BEGINNING with the key's columns
                                 counts; one that merely contains them does not.
+      applicationRolesHoldNoTablePrivileges
+                                a role in "applicationRoles" with any privilege on
+                                a table reads or changes it past the routines
+                                written to guard it. Needs "applicationRoles":
+                                ["app_runtime"] beside "invariants". Sees declared
+                                grants only: not ownership, not role membership.
 
   Strata owns the directory it is given. A .sql file under the schema root that
   `include` does not list FAILS the load, and so does a listed path that is not
@@ -755,6 +761,16 @@ let private run argv =
                         (QualifiedName.display violation.Object)
                         violation.Detail
                         violation.Rule
+
+                // `apply` is a deployment with no artifact between the project
+                // and the database, so the rule has to be true here or nowhere.
+                if wantsApply && not (List.isEmpty loaded.Violations) then
+                    eprintfn
+                        "error: the project breaks %d invariant(s) it declares. Nothing was applied."
+                        (List.length loaded.Violations)
+
+                    1
+                else
 
                 // Where the application SQL lives is the one thing the
                 // directory tree cannot say, so it comes from --corpus or

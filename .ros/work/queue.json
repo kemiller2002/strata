@@ -2111,6 +2111,27 @@
       },
       "source": "manual",
       "sourceReference": null
+    },
+    {
+      "id": "WI-0122",
+      "title": "Apply enforces declared invariants; add an application-role invariant",
+      "description": "strata apply only warned when a project broke its own invariants and then deployed it. Adds the opt-in rule applicationRolesHoldNoTablePrivileges and lets newer SDKs build the repository.",
+      "tags": [],
+      "priority": "medium",
+      "status": "ready",
+      "attachments": [],
+      "createdAt": "2026-12-27T21:35:30.000Z",
+      "updatedAt": "2026-12-27T21:35:30.000Z",
+      "createdBy": "claude-code",
+      "createdByActor": {
+        "kind": "agent",
+        "id": "claude-code",
+        "provider": "anthropic",
+        "model": "unknown",
+        "runtime": "claude-code"
+      },
+      "source": "manual",
+      "sourceReference": null
     }
   ]
 }

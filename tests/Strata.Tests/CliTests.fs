@@ -258,6 +258,39 @@ let ``compile refuses a project it cannot read whole, and writes nothing`` () =
                 Assert.False(File.Exists artifact)
                 Assert.Contains("broken.sql", outcome.Output)))
 
+/// A table, and a role that reaches it by the grant given.
+let private reachedBy (roles: string) (grant: string) =
+    [ "strata.json",
+      sprintf
+          "{\"include\":[\"schema/cli/tables/thing.sql\",\"schema/cli/routines/things.sql\",\"schema/cli/grants/role.sql\"],\"invariants\":[\"applicationRolesHoldNoTablePrivileges\"]%s}"
+          roles
+      "schema/cli/tables/thing.sql", "CREATE TABLE cli.thing (id bigint PRIMARY KEY, label text NOT NULL);"
+      "schema/cli/routines/things.sql",
+      "CREATE FUNCTION cli.things() RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER SET search_path = cli, pg_temp AS $$ SELECT count(*) FROM cli.thing $$;"
+      "schema/cli/grants/role.sql", grant ]
+
+[<RequiresCliAndPostgres>]
+let ``compile refuses an application role with privileges on a table, and accepts one with a routine`` () =
+    let role = ",\"applicationRoles\":[\"strata_awkward_role\"]"
+    let direct = "GRANT SELECT, INSERT, UPDATE, DELETE ON cli.thing TO strata_awkward_role;"
+    let routine = "GRANT EXECUTE ON FUNCTION cli.things() TO strata_awkward_role;"
+
+    database (fun connection ->
+        let compile (files: (string * string) list) (expected: int) (said: string list) =
+            project files (fun root ->
+                let artifact = Path.Combine(root, "out.strata")
+                let outcome = Cli.run [ "compile"; "--project"; root; "--connection"; connection; "--out"; artifact ]
+                Assert.True((outcome.ExitCode = expected), outcome.Output)
+                Assert.Equal((expected = 0), File.Exists artifact)
+
+                for text in said do
+                    Assert.Contains(text, outcome.Output))
+
+        compile (reachedBy role direct) 1 [ "cli.thing"; "strata_awkward_role"; "applicationRolesHoldNoTablePrivileges" ]
+        compile (reachedBy role routine) 0 []
+        // The rule without its roles would check nothing, and says so.
+        compile (reachedBy "" direct) 1 [ "strata.json"; "applicationRoles" ])
+
 [<RequiresCliAndPostgres>]
 let ``the same project compiles to the same bytes twice`` () =
     // NFR-001, and the precondition for signing an artifact at all.
@@ -269,6 +302,27 @@ let ``the same project compiles to the same bytes twice`` () =
             Assert.Equal(0, (Cli.run [ "compile"; "--project"; root; "--connection"; connection; "--out"; first ]).ExitCode)
             Assert.Equal(0, (Cli.run [ "compile"; "--project"; root; "--connection"; connection; "--out"; second ]).ExitCode)
             Assert.Equal(File.ReadAllText first, File.ReadAllText second)))
+
+[<RequiresCliAndPostgres>]
+let ``apply refuses a project that breaks a rule it declares, as compile does`` () =
+    let keyless =
+        [ "strata.json", "{\"include\":[\"schema/cli/tables/loose.sql\"],\"invariants\":[\"everyTableHasAPrimaryKey\"]}"
+          "schema/cli/tables/loose.sql", "CREATE TABLE cli.loose (id bigint NOT NULL);" ]
+
+    database (fun connection ->
+        project keyless (fun root ->
+            let planned = Cli.run [ "plan"; "--project"; root; "--connection"; connection ]
+            Assert.True((planned.ExitCode = 0), planned.Output)
+            Assert.Contains("everyTableHasAPrimaryKey", planned.Output)
+
+            let applied = Cli.run [ "apply"; "--project"; root; "--connection"; connection; "--confirm"; "--approve" ]
+            Assert.True((applied.ExitCode = 1), applied.Output)
+            Assert.Contains("Nothing was applied", applied.Output)
+
+            use c = new NpgsqlConnection(connection)
+            c.Open()
+            use command = new NpgsqlCommand("SELECT to_regclass('cli.loose') IS NULL", c)
+            Assert.True(command.ExecuteScalar() :?> bool)))
 
 /// strata#39's table: six named CHECKs declared out of name order.
 let private manyChecks =
