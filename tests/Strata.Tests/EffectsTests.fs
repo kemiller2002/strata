@@ -107,3 +107,53 @@ let ``a plain read has no analyzability gap`` () =
 
     Assert.Empty(Effect.analyzabilityGaps effects)
     Assert.False(Effect.anyCanLoseData effects)
+
+/// One row per statement family: what it is, whether it can destroy data, and
+/// whether it leaves a gap in what Strata can claim. The other tests check
+/// these one field at a time; a wrong flag on a family they do not name would
+/// pass them all.
+[<Fact>]
+let ``every statement family has its kind, its data-loss flag and its gap flag`` () =
+    let families =
+        [ InsertShape, Insert, false, false
+          UpdateShape, Update, true, false
+          DeleteShape, Delete, true, false
+          DdlShape "CREATE TABLE", DdlCreate, false, false
+          DdlShape "DROP", DdlDrop, true, false
+          UtilityShape "TRUNCATE", Truncate, true, false
+          UtilityShape "GRANT", PrivilegeChange, false, false
+          UtilityShape "TRANSACTION", TransactionControl, false, false
+          UtilityShape "VACUUM", UnknownEffect "VACUUM", false, true
+          UnsupportedShape "LOCK", UnknownEffect "LOCK", false, true ]
+
+    for shape, kind, losesData, degrades in families do
+        let effect = List.exactlyOne (Effect.classify shape [ orders ] [] false false)
+        Assert.Equal((shape, kind, losesData, degrades), (shape, effect.Kind, effect.CanLoseData, effect.DegradesAnalyzability))
+
+[<Fact>]
+let ``ALTER is its own kind and its reversibility is not claimed`` () =
+    // Whether ALTER can lose data is an open question (DROP COLUMN can), so
+    // this test does not fix the flag.
+    let alter = List.exactlyOne (Effect.classify (DdlShape "ALTER TABLE") [ orders ] [] false false)
+
+    Assert.Equal((DdlAlter, ReversibilityUnknown), (alter.Kind, alter.Reversibility))
+
+[<Fact>]
+let ``DDL keeps its target, and DDL or TRUNCATE without a resolved write target is still reported`` () =
+    let targets shape writes reads = Effect.classify shape writes reads false false |> List.map (fun e -> e.Kind, e.Target)
+
+    Assert.Equal<(EffectKind * QualifiedName option) list>([ DdlDrop, Some orders ], targets (DdlShape "DROP") [ orders ] [])
+    Assert.Equal<(EffectKind * QualifiedName option) list>([ DdlDrop, None ], targets (DdlShape "DROP") [] [])
+    Assert.Contains((Truncate, Some orders), targets (UtilityShape "TRUNCATE") [] [ orders ])
+
+[<Fact>]
+let ``every effect kind describes itself in words, and no two alike`` () =
+    let expected =
+        [ Read, "read"; Insert, "insert"; Update, "update"; Delete, "delete"; MergeUpsert, "merge/upsert"
+          DdlCreate, "DDL create"; DdlAlter, "DDL alter"; DdlDrop, "DDL drop"; Truncate, "truncate"
+          ExecuteRoutine, "routine execution"; DynamicExecution, "dynamic execution"
+          PrivilegeChange, "privilege change"; TransactionControl, "transaction control"
+          UnknownEffect "LOCK", "unknown effect (LOCK)" ]
+
+    for kind, words in expected do
+        Assert.Equal(words, EffectKind.describe kind)

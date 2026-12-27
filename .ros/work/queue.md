@@ -132,3 +132,4 @@
 | WI-0121 | Strata 0.1.2: classify ADD COLUMN NOT NULL without default as requiring approval (strata#40); emit table checks in deterministic order (strata#39); bump to 0.1.2 | complete |  | medium |
 | WI-0122 | Apply enforces declared invariants; add an application-role invariant | complete |  | medium |
 | WI-0123 | PUBLIC holds EXECUTE on new functions unless it is revoked: decide how Strata surfaces it | captured |  | medium |
+| WI-0124 | Test statement-effect rules that no test checked | ready |  | medium |
