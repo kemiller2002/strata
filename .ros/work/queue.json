@@ -2132,6 +2132,27 @@
       },
       "source": "manual",
       "sourceReference": null
+    },
+    {
+      "id": "WI-0123",
+      "title": "PUBLIC holds EXECUTE on new functions unless it is revoked: decide how Strata surfaces it",
+      "description": "PostgreSQL grants EXECUTE on a new function to PUBLIC by default, so a routine-only application role design leaves every routine callable by any role. Options: refuse at compile, plan an explicit REVOKE, or warn.",
+      "tags": [],
+      "priority": "medium",
+      "status": "captured",
+      "attachments": [],
+      "createdAt": "2026-12-27T21:35:41.000Z",
+      "updatedAt": "2026-12-27T21:35:41.000Z",
+      "createdBy": "claude-code",
+      "createdByActor": {
+        "kind": "agent",
+        "id": "claude-code",
+        "provider": "anthropic",
+        "model": "unknown",
+        "runtime": "claude-code"
+      },
+      "source": "manual",
+      "sourceReference": null
     }
   ]
 }
