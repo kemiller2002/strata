@@ -384,6 +384,7 @@ name this build does not recognise is an **error**, never a silent no-op.
 | `everyTableHasAPrimaryKey` | A table with no identity — nothing can reference or de-duplicate its rows |
 | `noGrantsToPublic` | `PUBLIC` includes every current *and future* role |
 | `everyForeignKeyIsIndexed` | Every delete on the parent scans the child, and locks while it does |
+| `applicationRolesHoldNoTablePrivileges` | A role named in `"applicationRoles"` with any privilege on a table or column, which bypasses the routines that guard it. Declared grants only: not ownership, not role membership |
 
 ---
 

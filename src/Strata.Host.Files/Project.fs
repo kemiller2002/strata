@@ -48,7 +48,12 @@ module Project =
           /// no-op: a misspelled rule that reads as "no rule" leaves a project
           /// believing it has a control it does not have, which is worse than
           /// never having asked for it.
-          Invariants: string list }
+          Invariants: string list
+
+          /// The roles applications connect as, for the invariant that limits
+          /// what they may hold. Strata cannot infer them: a role is a role to
+          /// PostgreSQL, whether a person, a job or an application uses it.
+          ApplicationRoles: string list }
 
     [<RequireQualifiedAccess>]
     module Manifest =
@@ -57,7 +62,8 @@ module Project =
             { SchemaRoot = "schema"
               Include = []
               CorpusRoots = []
-              Invariants = [] }
+              Invariants = []
+              ApplicationRoles = [] }
 
     /// One desired-state file, located.
     type ObjectFile =
@@ -139,7 +145,8 @@ module Project =
                     { SchemaRoot = stringValue root "schemaRoot" Manifest.defaults.SchemaRoot
                       Include = included
                       CorpusRoots = stringList root "corpusRoots"
-                      Invariants = stringList root "invariants" }
+                      Invariants = stringList root "invariants"
+                      ApplicationRoles = stringList root "applicationRoles" }
         with
         | :? JsonException as ex -> Error(sprintf "strata.json is not valid JSON: %s" ex.Message)
         | ex -> Error ex.Message

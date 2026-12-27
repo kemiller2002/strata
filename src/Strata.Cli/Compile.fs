@@ -78,8 +78,10 @@ let load (parser: Strata.Analysis.DialectPort.IDialectParser) (projectRoot: stri
                            "declares an invariant this build does not know: '%s'. Known invariants: %s"
                            name
                            (Invariants.all |> List.map (fun r -> r.Name) |> String.concat ", ")))
+                @ (Invariants.misconfigured project.Manifest.Invariants project.Manifest.ApplicationRoles declared.Grants
+                   |> List.map (fun reason -> "strata.json", reason))
               Violations =
-                Invariants.check project.Manifest.Invariants declared.Snapshot declared.Grants }
+                Invariants.check project.Manifest.Invariants project.Manifest.ApplicationRoles declared.Snapshot declared.Grants }
 
 /// The desired state as `plan` must see it: incomplete when a file could not be
 /// read, so that absence is never mistaken for a decision to remove (NG-006).
