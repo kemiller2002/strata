@@ -43,7 +43,8 @@ let private rawManifest (root: string) =
 
 /// Why the manifest cannot be edited in place, or nothing when it can.
 ///
-/// `add` and `sync` read `include`, change it and write the file back. A
+/// `init --force`, `add` and `sync` change `include` and write the rest of the
+/// file back as it was. A
 /// manifest they misread would be written back without what they missed: one
 /// trailing comma would cost the project its file list and its rules. An
 /// `include` that disagrees with the tree is NOT such a problem — settling that
@@ -57,7 +58,7 @@ let private uneditable (root: string) : string list =
 
 let private refuseToEdit (problems: string list) : int =
     problems |> List.iter (eprintfn "error: %s")
-    eprintfn "Nothing was written. Fix strata.json first."
+    eprintfn "Nothing was written. Fix strata.json, or delete it and run `strata init` to start again."
     2
 
 let private declaredIn (root: string) =
@@ -97,6 +98,10 @@ let init (root: string) (force: bool) : int =
         eprintfn "       `strata sync` reconciles an existing manifest with the tree and shows what it"
         eprintfn "       would change. Pass --force to overwrite this one instead."
         2
+    elif File.Exists path && not (List.isEmpty (uneditable root)) then
+        // `--force` replaces the file list and keeps every other setting, so a
+        // file it cannot read would lose its rules without a word.
+        refuseToEdit (uneditable root)
     elif not (Directory.Exists schemaRoot) then
         eprintfn "error: no schema directory at %s. A project is a tree of object files." schemaRoot
         2
@@ -191,6 +196,13 @@ let sync (root: string) (confirm: bool) : int =
     | [] ->
 
     let schemaRoot = currentSchemaRoot root
+
+    // Reconciling with a directory that is not there would unlist every file.
+    if not (Directory.Exists schemaRoot) then
+        eprintfn "error: no schema directory at %s. Nothing was written." schemaRoot
+        2
+    else
+
     let result = Manifests.reconcile (declaredIn root) (Manifests.objectFiles root schemaRoot)
 
     if Manifests.isClean result then
