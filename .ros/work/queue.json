@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "repository": "strata",
-  "nextSeq": 122,
+  "nextSeq": 127,
   "items": [
     {
       "id": "WI-0001",
@@ -2189,6 +2189,27 @@
       "createdByActor": {
         "kind": "agent",
         "id": "claude-code",
+        "provider": "anthropic",
+        "model": "unknown",
+        "runtime": "claude-code"
+      },
+      "source": "manual",
+      "sourceReference": null
+    },
+    {
+      "id": "WI-0126",
+      "title": "strata.json silently ignores a misspelled key or a value of the wrong type",
+      "description": "A key such as invariant, or invariants given as text, reads as no rule at all, so a project believes it has a control it does not have.",
+      "tags": [],
+      "priority": "high",
+      "status": "complete",
+      "attachments": [],
+      "createdAt": "2026-12-28T00:06:40.000Z",
+      "updatedAt": "2026-12-28T00:09:51.000Z",
+      "createdBy": "unknown",
+      "createdByActor": {
+        "kind": "agent",
+        "id": "anthropic/claude-code",
         "provider": "anthropic",
         "model": "unknown",
         "runtime": "claude-code"

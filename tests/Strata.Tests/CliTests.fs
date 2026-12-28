@@ -199,6 +199,56 @@ let ``add takes the path and not the value of --project`` () =
         Assert.DoesNotContain(root, written))
 
 [<RequiresCli>]
+let ``add, sync and init --force leave a manifest they cannot read as it was`` () =
+    // Reading it as empty and writing it back would drop every file and rule.
+    let unreadable =
+        [ """{ "include": ["schema/cli/tables/t.sql"], "invariants": ["noGrantsToPublic"], }"""
+          """{ "include": ["schema/cli/tables/t.sql", 7], "invariants": ["noGrantsToPublic"] }"""
+          """{ "include": "schema/cli/tables/t.sql", "invariants": ["noGrantsToPublic"] }"""
+          """{ "include": ["schema/cli/tables/t.sql"], "invariant": ["noGrantsToPublic"] }"""
+          """["schema/cli/tables/t.sql"]""" ]
+
+    for text in unreadable do
+        project wellFormed (fun root ->
+            let path = Path.Combine(root, "strata.json")
+            File.WriteAllText(path, text)
+            File.WriteAllText(
+                Path.Combine(root, "schema/cli/tables/second.sql"),
+                "CREATE TABLE cli.second (id bigint PRIMARY KEY);")
+
+            for arguments in
+                [ [ "add"; "schema/cli/tables/second.sql"; "--project"; root ]
+                  [ "sync"; "--project"; root; "--confirm" ]
+                  [ "init"; "--project"; root; "--force" ] ] do
+                let outcome = Cli.run arguments
+                Assert.Equal(text, File.ReadAllText path)
+                Assert.Equal(2, outcome.ExitCode)
+                Assert.Contains("strata.json", outcome.Stderr))
+
+[<RequiresCli>]
+let ``sync refuses a schema root that is not there instead of unlisting every file`` () =
+    project wellFormed (fun root ->
+        let path = Path.Combine(root, "strata.json")
+        let text = """{ "schemaRoot": "scheme", "include": ["schema/cli/tables/thing.sql"] }"""
+        File.WriteAllText(path, text)
+
+        let outcome = Cli.run [ "sync"; "--project"; root; "--confirm" ]
+        Assert.Equal(text, File.ReadAllText path)
+        Assert.Equal(2, outcome.ExitCode)
+        Assert.Contains("no schema directory", outcome.Stderr))
+
+[<RequiresCli>]
+let ``init --force keeps the settings of a manifest it can read`` () =
+    project wellFormed (fun root ->
+        let path = Path.Combine(root, "strata.json")
+        File.WriteAllText(path, """{ "include": ["gone.sql"], "invariants": ["noGrantsToPublic"] }""")
+
+        let outcome = Cli.run [ "init"; "--project"; root; "--force" ]
+        Assert.Equal(0, outcome.ExitCode)
+        Assert.Contains("noGrantsToPublic", File.ReadAllText path)
+        Assert.Contains("thing.sql", File.ReadAllText path))
+
+[<RequiresCli>]
 let ``sync shows what it would do and writes nothing without --confirm`` () =
     project wellFormed (fun root ->
         File.WriteAllText(

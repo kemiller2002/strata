@@ -4,7 +4,7 @@
   "repository": "strata",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-11T12:16:16.430Z",
-  "updatedAt": "2026-12-27T23:34:50.000Z",
+  "updatedAt": "2026-12-28T00:09:51.000Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -3523,6 +3523,48 @@
         "EXE-20261227T232255370Z-354175ad"
       ],
       "completedAt": "2026-12-27T23:34:50.000Z"
+    },
+    {
+      "id": "WI-0126",
+      "type": "task",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "src/Strata.Host.Files/Project.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/Strata.Tests/ProjectTests.fs"
+        }
+      ],
+      "updatedAt": "2026-12-28T00:09:51.000Z",
+      "telemetryExecutionIds": [
+        "EXE-20261228T000728391Z-f005a329"
+      ],
+      "latestCheckpoint": {
+        "id": "4a37fa90749b48acce3f990f",
+        "recordedAt": "2026-12-28T00:09:49.000Z",
+        "executionId": "EXE-20261228T000728391Z-f005a329",
+        "repository": "strata",
+        "branch": "claude/strict-project-manifest",
+        "commit": "3a13d211d9e129f7b55c2909d74e795d69d6de58",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/strata"
+        },
+        "remoteBranch": "claude/strict-project-manifest",
+        "remoteCommit": "3a13d211d9e129f7b55c2909d74e795d69d6de58",
+        "summary": "Manifest check added and shared by add and sync; 889 tests pass on PostgreSQL 16",
+        "nextAction": "Complete",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      },
+      "completedAt": "2026-12-28T00:09:51.000Z",
+      "conclusion": "strata.json with an unknown key, a repeated key or a wrong type fails the load; add and sync refuse a file they cannot read and leave it unchanged."
     }
   ]
 }
