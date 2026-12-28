@@ -106,14 +106,81 @@ module Project =
         | true, value when value.ValueKind = JsonValueKind.String -> value.GetString()
         | _ -> fallback
 
+    /// What the value of each key in `strata.json` must be.
+    [<RequireQualifiedAccess>]
+    type private Shape =
+        | Text
+        | TextList
+
+    let private knownKeys =
+        [ "include", Shape.TextList
+          "schemaRoot", Shape.Text
+          "corpusRoots", Shape.TextList
+          "invariants", Shape.TextList
+          "applicationRoles", Shape.TextList
+          // Not Strata's: editors read it to offer completion.
+          "$schema", Shape.Text ]
+
+    let private shapeProblem (shape: Shape) (value: JsonElement) =
+        let isText (v: JsonElement) = v.ValueKind = JsonValueKind.String
+
+        match shape with
+        | Shape.Text when not (isText value) -> Some "must be a text value"
+        | Shape.TextList when value.ValueKind <> JsonValueKind.Array || not (Seq.forall isText (value.EnumerateArray())) ->
+            Some "must be a list of text values"
+        | _ -> None
+
+    /// What the manifest says that this build cannot read, every problem at
+    /// once.
+    ///
+    /// Each of these used to read as "the key is absent", which for
+    /// `invariants` means "no rule": the same false assurance as a misspelled
+    /// rule name, one level up. A key from a newer Strata is refused for that
+    /// reason too, because this build would not carry it out.
+    let manifestProblems (root: JsonElement) : string list =
+        if root.ValueKind <> JsonValueKind.Object then
+            [ "strata.json must contain a JSON object" ]
+        else
+
+        let members = root.EnumerateObject() |> Seq.map (fun p -> p.Name, p.Value) |> List.ofSeq
+        let known = Map.ofList knownKeys
+
+        let unknown =
+            members
+            |> List.map fst
+            |> List.distinct
+            |> List.filter (fun name -> not (Map.containsKey name known))
+            |> List.map (fun name ->
+                sprintf
+                    "strata.json has a key this build does not know: \"%s\". Known keys: %s"
+                    name
+                    (knownKeys |> List.map (fst >> sprintf "\"%s\"") |> String.concat ", "))
+
+        let repeated =
+            members
+            |> List.countBy fst
+            |> List.filter (fun (_, n) -> n > 1)
+            |> List.map (fun (name, _) -> sprintf "strata.json gives \"%s\" more than once" name)
+
+        let misshapen =
+            members
+            |> List.choose (fun (name, value) ->
+                Map.tryFind name known
+                |> Option.bind (fun shape -> shapeProblem shape value)
+                |> Option.map (sprintf "strata.json: \"%s\" %s" name))
+
+        unknown @ repeated @ misshapen
+
     /// Read and parse `strata.json`.
     let readManifest (path: string) : Result<Manifest, string> =
         try
             use document = JsonDocument.Parse(File.ReadAllText path)
             let root = document.RootElement
 
-            if root.ValueKind <> JsonValueKind.Object then
-                Error "strata.json must contain a JSON object"
+            let problems = manifestProblems root
+
+            if not (List.isEmpty problems) then
+                Error(String.concat "\n" problems)
             elif not (fst (root.TryGetProperty "include")) then
                 // Absent and empty are different, and both are errors — but a
                 // project that forgot the key needs a different sentence from

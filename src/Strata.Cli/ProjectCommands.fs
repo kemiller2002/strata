@@ -41,6 +41,25 @@ let private rawManifest (root: string) =
         with _ ->
             None
 
+/// Why the manifest cannot be edited in place, or nothing when it can.
+///
+/// `add` and `sync` read `include`, change it and write the file back. A
+/// manifest they misread would be written back without what they missed: one
+/// trailing comma would cost the project its file list and its rules. An
+/// `include` that disagrees with the tree is NOT such a problem — settling that
+/// is what `sync` is for.
+let private uneditable (root: string) : string list =
+    try
+        use document = JsonDocument.Parse(File.ReadAllText(manifestPath root))
+        Project.manifestProblems document.RootElement
+    with
+    | :? JsonException as ex -> [ sprintf "strata.json is not valid JSON: %s" ex.Message ]
+
+let private refuseToEdit (problems: string list) : int =
+    problems |> List.iter (eprintfn "error: %s")
+    eprintfn "Nothing was written. Fix strata.json first."
+    2
+
 let private declaredIn (root: string) =
     match Project.read root with
     | Ok project -> project.Manifest.Include
@@ -116,6 +135,10 @@ let add (root: string) (paths: string list) : int =
         2
     else
 
+    match uneditable root with
+    | _ :: _ as problems -> refuseToEdit problems
+    | [] ->
+
     let schemaRoot = Path.GetFullPath(currentSchemaRoot root)
     let declared = declaredIn root
 
@@ -162,6 +185,10 @@ let sync (root: string) (confirm: bool) : int =
         eprintfn "error: no strata.json in %s. Run `strata init --from-tree` first." root
         2
     else
+
+    match uneditable root with
+    | _ :: _ as problems -> refuseToEdit problems
+    | [] ->
 
     let schemaRoot = currentSchemaRoot root
     let result = Manifests.reconcile (declaredIn root) (Manifests.objectFiles root schemaRoot)

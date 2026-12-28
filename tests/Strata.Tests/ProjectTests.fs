@@ -44,6 +44,63 @@ let private error result =
     | Ok _ -> failwith "expected the load to fail"
     | Microsoft.FSharp.Core.Error (message: string) -> message
 
+// ---- what the manifest may say ----------------------------------------------
+
+/// A one-table project whose manifest is `include` plus the given members.
+let private projectSaying (members: string) =
+    let root = project [ "schema/app/tables/customer.sql", table ] [ "schema/app/tables/customer.sql" ]
+
+    File.WriteAllText(
+        Path.Combine(root, "strata.json"),
+        sprintf """{ "include": ["schema/app/tables/customer.sql"]%s }""" members)
+
+    root
+
+[<Theory>]
+[<InlineData(", \"invariant\": [\"noGrantsToPublic\"]", "\"invariant\"", "\"invariants\"")>]
+[<InlineData(", \"Invariants\": [\"noGrantsToPublic\"]", "\"Invariants\"", "\"invariants\"")>]
+[<InlineData(", \"applicationRole\": [\"app\"]", "\"applicationRole\"", "\"applicationRoles\"")>]
+[<InlineData(", \"rules\": [\"noGrantsToPublic\"]", "\"rules\"", "\"invariants\"")>]
+let ``a key this build does not know fails the load and names the ones it does`` (members: string, unknown: string, known: string) =
+    // Reading it as absent would leave a project believing it has a rule.
+    let message = error (Project.read (projectSaying members))
+    Assert.Contains(unknown, message)
+    Assert.Contains(known, message)
+
+[<Theory>]
+[<InlineData(", \"invariants\": \"noGrantsToPublic\"", "\"invariants\" must be a list of text values")>]
+[<InlineData(", \"invariants\": { \"noGrantsToPublic\": true }", "\"invariants\" must be a list of text values")>]
+[<InlineData(", \"invariants\": [\"noGrantsToPublic\", 7]", "\"invariants\" must be a list of text values")>]
+[<InlineData(", \"invariants\": null", "\"invariants\" must be a list of text values")>]
+[<InlineData(", \"applicationRoles\": \"app\"", "\"applicationRoles\" must be a list of text values")>]
+[<InlineData(", \"corpusRoots\": \"../app\"", "\"corpusRoots\" must be a list of text values")>]
+[<InlineData(", \"schemaRoot\": [\"schema\"]", "\"schemaRoot\" must be a text value")>]
+let ``a value of the wrong type fails the load`` (members: string, expected: string) =
+    Assert.Contains(expected, error (Project.read (projectSaying members)))
+
+[<Fact>]
+let ``a key given twice fails the load`` () =
+    // JSON readers keep one of the two and say nothing about the other.
+    let members = """, "invariants": ["noGrantsToPublic"], "invariants": []"""
+    Assert.Contains("\"invariants\" more than once", error (Project.read (projectSaying members)))
+
+[<Fact>]
+let ``every problem in the manifest is reported at once`` () =
+    let message = error (Project.read (projectSaying """, "rule": [], "applicationRoles": 3"""))
+    Assert.Contains("\"rule\"", message)
+    Assert.Contains("\"applicationRoles\"", message)
+
+[<Fact>]
+let ``every documented key, and an editor's schema reference, load`` () =
+    let members =
+        """, "$schema": "https://example.test/strata.json", "schemaRoot": "schema", "corpusRoots": [], "invariants": ["noGrantsToPublic"], "applicationRoles": ["app"]"""
+
+    match Project.read (projectSaying members) with
+    | Microsoft.FSharp.Core.Error m -> failwithf "expected success, got %s" m
+    | Ok p ->
+        Assert.Equal<string list>([ "noGrantsToPublic" ], p.Manifest.Invariants)
+        Assert.Equal<string list>([ "app" ], p.Manifest.ApplicationRoles)
+
 // ---- membership -------------------------------------------------------------
 
 [<Fact>]

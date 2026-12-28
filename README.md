@@ -374,6 +374,12 @@ root that `include` does not list **fails the load**, and so does a listed path
 that is not there. Both are errors, and both have a cheap fix — list the file,
 or move it out of the tree.
 
+The other keys are optional: `"schemaRoot"` (text), and the lists
+`"corpusRoots"`, `"invariants"` and `"applicationRoles"`. An unknown key, a key
+given twice, or a value of the wrong type **fails the load**, because reading it
+as absent would leave you believing in a rule that is not there. `"$schema"` is
+allowed and ignored.
+
 ### Declared invariants
 
 Rules the project asserts about *itself*, checked by `compile` and `apply`, and
