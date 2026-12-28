@@ -134,4 +134,4 @@
 | WI-0123 | PUBLIC holds EXECUTE on new functions unless it is revoked: decide how Strata surfaces it | captured |  | medium |
 | WI-0124 | Test statement-effect rules that no test checked | complete |  | medium |
 | WI-0125 | Apply refuses rules asked for wrongly; the application-role rule covers writes on views | complete |  | high |
-| WI-0126 | strata.json silently ignores a misspelled key or a value of the wrong type | ready |  | high |
+| WI-0126 | strata.json silently ignores a misspelled key or a value of the wrong type | complete |  | high |

@@ -2202,10 +2202,10 @@
       "description": "A key such as invariant, or invariants given as text, reads as no rule at all, so a project believes it has a control it does not have.",
       "tags": [],
       "priority": "high",
-      "status": "ready",
+      "status": "complete",
       "attachments": [],
       "createdAt": "2026-12-28T00:06:40.000Z",
-      "updatedAt": "2026-12-28T00:07:27.000Z",
+      "updatedAt": "2026-12-28T00:09:51.000Z",
       "createdBy": "unknown",
       "createdByActor": {
         "kind": "agent",
